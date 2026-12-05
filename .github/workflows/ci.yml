@@ -12,7 +12,7 @@ permissions:
 jobs:
   validate:
     name: check · tests · build
-    runs-on: ubuntu-latest
+    runs-on: instabox-medium
     defaults:
       run:
         working-directory: web
