@@ -7,7 +7,7 @@
    ============================================================================= */
 
 export type DayPreset = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
-export const THEME_IDS = ['7days', 'claude', 'lumen', 'post', 'studio', 'cinema', 'velvet', 'glitch', 'anime', 'tape', 'polar', 'press'] as const;
+export const THEME_IDS = ['7days', 'claude', 'lumen', 'post', 'studio', 'fieldguide', 'mochi', 'nightshift', 'glitch', 'anime', 'tape', 'press'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
 export const DAY_PRESETS: Record<DayPreset, [string, string, string]> = {
@@ -159,7 +159,7 @@ export interface ThemeManifest {
 	};
 }
 
-/* ---------- the 7 themes ---------- */
+/* ---------- the 12 themes ---------- */
 
 export const THEMES = {
 	'7days': {
@@ -341,74 +341,109 @@ export const THEMES = {
 			photoFx: 'saturate(1.08) brightness(1.02)',
 		},
 	},
-	cinema: {
-		id: 'cinema',
-		name: 'CINEMA CONTACT',
-		dot: '#c89b4b',
+	fieldguide: {
+		id: 'fieldguide',
+		name: 'FIELD GUIDE',
+		dot: '#e9a800',
 		ui: {
-			heroMeta: 'CINEMA CONTACT // DARK',
-			genIdle: '> LOAD CONTACT SHEET',
-			genReady: '> FRAME READY',
-			genHint: '// matte black, warm film edge',
-			outputTitle: 'CINEMA CONTACT · READY',
-			outputTag: 'FRAME',
-			uploadText: 'เลือกภาพสำหรับคอนแทกต์ชีต',
-			logIntro: '$ cinema.contact --print',
+			heroMeta: 'FIELD GUIDE // NOTEBOOK',
+			genIdle: '> OPEN THE NOTEBOOK',
+			genReady: '> ENTRY SAVED',
+			genHint: '// warm paper, sunflower margin',
+			outputTitle: 'FIELD GUIDE · READY',
+			outputTag: 'ENTRY',
+			uploadText: 'วางรูปในสมุดภาคสนาม',
+			logIntro: '$ fieldguide.note --entry',
 		},
 		canvas: {
-			bg: '#0b0907',
+			bg: '#f7f6f2',
 			cell: {
-				border: '#d8c9a6', width: 1, rounded: 0, bg: '#16120e',
-				label: 'F{n}', labelColor: '#0b0907', labelBg: '#d8c9a6',
-				labelSize: 24, labelHeight: 38, labelPosition: 'bottom-right', labelInset: 12,
-				labelRounded: 0,
+				border: '#dedbd3', width: 1, rounded: 12, bg: '#ffffff', shadow: 0.06,
+				label: 'NO.{n}', labelColor: '#f7f6f2', labelBg: '#141413',
+				labelSize: 17, labelHeight: 28, labelPad: 11,
+				labelPosition: 'top-left', labelInset: 10, labelRounded: 6,
 			},
 			header: {
-				text: '', color: '#c89b4b', font: 'mono', size: 40, pad: 96, glow: false,
-				align: 'right', margin: 108, ink: '#f3ead6',
-				stripe: '#c89b4b', stripeHeight: 10, stripePos: 'top',
+				kicker: 'FIELD GUIDE / 01', kickerFont: 'mono', kickerColor: '#8a8882', kickerSize: 20,
+				text: 'FIELD GUIDE',
+				color: '#e9a800', font: 'serif', size: 44, pad: 60, glow: false,
+				align: 'left', margin: 120, ink: '#141413',
+				stripe: '#e9a800', stripeHeight: 6, stripePos: 'top',
 			},
 			overlay: 'none',
-			photoFx: 'none',
+			photoFx: 'saturate(0.98) brightness(1.01)',
 			chrome: {
-				filmPerforations: {
-					width: 28, height: 44, pad: 24, gap: 150, start: 76,
-					color: '#d8c9a6', opacity: 0.5, rounded: 3,
-				},
+				frame: { inset: 26, color: '#e0ddd5', width: 1, opacity: 0.7, rounded: 16 },
 			},
 		},
 	},
-	velvet: {
-		id: 'velvet',
-		name: 'VELVET SLEEVE',
-		dot: '#f2a6a2',
+	mochi: {
+		id: 'mochi',
+		name: 'MOCHI',
+		dot: '#2f6b4a',
 		ui: {
-			heroMeta: 'VELVET SLEEVE // DARK',
-			genIdle: '> PRESS THE SLEEVE',
-			genReady: '> SIDE A READY',
-			genHint: '// deep plum, soft rose, serif title',
-			outputTitle: 'VELVET SLEEVE · READY',
-			outputTag: 'SIDE A',
-			uploadText: 'เลือกภาพสำหรับปกอัลบั้ม',
-			logIntro: '$ velvet.sleeve --press',
+			heroMeta: 'MOCHI // SOFT LIGHT',
+			genIdle: '> PRESS THE MOCHI',
+			genReady: '> SOFT & READY',
+			genHint: '// cream paper, matcha green, pillowy cards',
+			outputTitle: 'MOCHI · READY',
+			outputTag: 'SOFT',
+			uploadText: 'เลือกภาพโทนนุ่มนวล',
+			logIntro: '$ mochi.soft --ready',
 		},
 		canvas: {
-			bg: { gradient: ['#25131f', '#160b14'], vertical: true },
+			bg: { gradient: ['#fdf8ef', '#f6eddf', '#fffaf3'], vertical: true },
 			cell: {
-				border: '#9a6681', width: 3, rounded: 36, bg: '#f8e9e7',
-				label: 'S{n}', labelColor: '#25131f', labelBg: '#f2a6a2',
-				labelSize: 24, labelHeight: 40, labelPosition: 'bottom-center', labelInset: 12,
-				labelRounded: 20,
+				border: '#cfe0cf', width: 2, rounded: 26, bg: '#fffdf9', shadow: 0.1,
+				label: '{n}', labelColor: '#f2fbf3', labelBg: '#2f6b4a',
+				labelSize: 17, labelHeight: 28, labelPad: 12,
+				labelPosition: 'top-left', labelInset: 12, labelRounded: 14,
 			},
 			header: {
-				text: '', color: '#f2a6a2', font: 'serif', size: 40, pad: 76, glow: false,
-				align: 'center', ink: '#f6d7d2',
-				stripe: '#f2a6a2', stripeHeight: 12, stripePos: 'top',
+				kicker: 'MOCHI / 01', kickerFont: 'sans', kickerColor: '#2f6b4a', kickerSize: 20,
+				text: 'MOCHI',
+				color: '#2f6b4a', font: 'serif', size: 44, pad: 64, glow: false,
+				align: 'center', margin: 120, ink: '#26402f',
+				stripe: '#2f6b4a', stripeHeight: 10, stripePos: 'top',
 			},
 			overlay: 'none',
-			photoFx: 'none',
+			photoFx: 'saturate(1.02) brightness(1.02)',
+			chrome: {},
+		},
+	},
+	nightshift: {
+		id: 'nightshift',
+		name: 'NIGHTSHIFT',
+		dot: '#f6c843',
+		ui: {
+			heroMeta: 'NIGHTSHIFT // AFTER HOURS',
+			genIdle: '> START THE NIGHT SHIFT',
+			genReady: '> SHIFT COMPLETE',
+			genHint: '// dark paper, sunflower lamp',
+			outputTitle: 'NIGHTSHIFT · READY',
+			outputTag: 'DARK',
+			uploadText: 'เลือกรูปสำหรับกะกลางคืน',
+			logIntro: '$ nightshift.desk --dark',
+		},
+		canvas: {
+			bg: { gradient: ['#151513', '#121211', '#0d0d0c'], vertical: true },
+			cell: {
+				border: '#3a3935', width: 1, rounded: 16, bg: '#1a1a18', shadow: 0.35,
+				label: 'NO.{n}', labelColor: '#141413', labelBg: '#f6c843',
+				labelSize: 17, labelHeight: 28, labelPad: 11,
+				labelPosition: 'top-left', labelInset: 10, labelRounded: 6,
+			},
+			header: {
+				kicker: 'NIGHTSHIFT / 01', kickerFont: 'mono', kickerColor: '#8f8d86', kickerSize: 20,
+				text: 'NIGHTSHIFT',
+				color: '#f6c843', font: 'serif', size: 44, pad: 60, glow: false,
+				align: 'left', margin: 120, ink: '#f3f2ed',
+				stripe: '#f6c843', stripeHeight: 6, stripePos: 'top',
+			},
+			overlay: 'none',
+			photoFx: 'saturate(0.96) brightness(0.98)',
 			chrome: {
-				frame: { inset: 24, width: 2, color: '#f2a6a2', opacity: 0.28, rounded: 52 },
+				frame: { inset: 26, color: '#3a3935', width: 1, opacity: 0.9, rounded: 18 },
 			},
 		},
 	},
@@ -513,39 +548,6 @@ export const THEMES = {
 			},
 		},
 	},
-	polar: {
-		id: 'polar',
-		name: 'POLAROID',
-		dot: '#f5f1ea',
-		ui: {
-			heroMeta: 'POLAROID // SNAPSHOT',
-			genIdle: '> FRAME IT',
-			genReady: '> POLAROID READY',
-			genHint: '// white border, bottom caption',
-			outputTitle: 'POLAROID · READY',
-			outputTag: 'SNAP',
-			uploadText: 'เลือกรูปสำหรับโพลารอยด์',
-			logIntro: '$ polaroid.snap --ready',
-		},
-		canvas: {
-			bg: '#e9e6e1',
-			cell: {
-				border: '#f5f1ea', width: 1, rounded: 4, bg: '#ffffff', shadow: 0.14,
-				label: '{n}', labelColor: '#1a1a1a', labelBg: '#fffdf8',
-				labelSize: 18, labelHeight: 30, labelPad: 12,
-				labelPosition: 'bottom-center', labelInset: 14, labelRounded: 0,
-			},
-			header: {
-				kicker: 'SNAPSHOT / 01', kickerFont: 'sans', kickerColor: '#6b6b6b', kickerSize: 20,
-				text: '', color: '#1a1a1a', font: 'sans', size: 40, pad: 72, glow: false,
-				align: 'center', ink: '#1a1a1a',
-				stripe: '#1a1a1a', stripeHeight: 4, stripePos: 'top',
-			},
-			overlay: 'none',
-			photoFx: 'saturate(0.92) brightness(1.02)',
-			chrome: {},
-		},
-	},
 	press: {
 		id: 'press',
 		name: 'PRESS',
@@ -591,12 +593,12 @@ export const THEME_LABELS: Record<ThemeId, string> = {
 	lumen: 'LUMEN',
 	post: 'POST',
 	studio: 'STUDIO',
-	cinema: 'CINEMA',
-	velvet: 'VELVET',
+	fieldguide: 'FIELD GUIDE',
+	mochi: 'MOCHI',
+	nightshift: 'NIGHTSHIFT',
 	glitch: 'GLITCH',
 	anime: 'ANIME',
 	tape: 'WASHI',
-	polar: 'POLAROID',
 	press: 'PRESS',
 };
 
@@ -607,12 +609,12 @@ export const THEME_SUBS: Record<ThemeId, string> = {
 	lumen: 'gallery',
 	post: 'postcard',
 	studio: 'web',
-	cinema: 'film',
-	velvet: 'album',
+	fieldguide: 'notebook',
+	mochi: 'soft',
+	nightshift: 'dark',
 	glitch: 'meme',
 	anime: 'kawaii',
 	tape: 'washi',
-	polar: 'snapshot',
 	press: 'print',
 };
 
@@ -623,12 +625,12 @@ export const THEME_PREVIEW: Record<ThemeId, string> = {
 	lumen: 'pv-lumen.jpg',
 	post: 'pv-post.jpg',
 	studio: 'pv-studio.jpg',
-	cinema: 'pv-cinema.jpg',
-	velvet: 'pv-velvet.jpg',
+	fieldguide: 'pv-fieldguide.jpg',
+	mochi: 'pv-mochi.jpg',
+	nightshift: 'pv-nightshift.jpg',
 	glitch: 'pv-glitch.jpg',
 	anime: 'pv-anime.jpg',
 	tape: 'pv-tape.jpg',
-	polar: 'pv-polar.jpg',
 	press: 'pv-press.jpg',
 };
 
