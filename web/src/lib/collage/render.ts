@@ -100,6 +100,30 @@ function faceGroupsFor(manifest: ThemeManifest): FaceGroup[] {
 	return groups;
 }
 
+/* ---------- backdrop textures ---------- */
+/* Dithered pixel-art backdrops (see `Backdrop` in themes.ts). Decoded once per
+   path and reused, so a theme is only ever fetched a single time. */
+const backdropImages = new Map<string, Promise<HTMLImageElement>>();
+
+function loadBackdrop(src: string): Promise<HTMLImageElement> {
+	let pending = backdropImages.get(src);
+	if (!pending) {
+		pending = new Promise((resolve, reject) => {
+			const img = new Image();
+			img.onload = () => resolve(img);
+			img.onerror = () => reject(new Error(`Could not load backdrop ${src}`));
+			img.src = src;
+		});
+		backdropImages.set(src, pending);
+	}
+	return pending;
+}
+
+/** First solid colour of a bg (string, or a gradient's leading stop). */
+function baseColor(bg: ThemeManifest['canvas']['bg']): string {
+	return typeof bg === 'string' ? bg : (bg.gradient?.[0] ?? '#ffffff');
+}
+
 /* ---------- low-level canvas helpers ---------- */
 
 function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -452,9 +476,12 @@ export interface RenderOpts {
 }
 
 export async function renderCollage(photos: LoadedPhoto[], opts: RenderOpts): Promise<HTMLCanvasElement> {
-	const manifest = THEMES[opts.theme] ?? THEMES['7days'];
+	const manifest: ThemeManifest = THEMES[opts.theme] ?? THEMES['7days'];
 	await ensureFonts(faceGroupsFor(manifest));
-	return renderThemed(photos, opts, manifest);
+	const backdropImg = manifest.canvas.backdrop
+		? await loadBackdrop(manifest.canvas.backdrop.src)
+		: undefined;
+	return renderThemed(photos, opts, manifest, backdropImg);
 }
 
 export function canvasToBlob(canvas: HTMLCanvasElement, quality = 0.95): Promise<Blob> {
@@ -510,6 +537,7 @@ async function renderThemed(
 	photos: LoadedPhoto[],
 	opts: RenderOpts,
 	manifest: ThemeManifest,
+	backdropImg?: HTMLImageElement,
 ): Promise<HTMLCanvasElement> {
 	const date = fmtDate(opts.date);
 	const c = manifest.canvas;
@@ -532,6 +560,41 @@ async function renderThemed(
 
 	/* ---------------- 1. backdrop ---------------- */
 	fillBackground(ctx, c.bg, W, H);
+
+	// Dithered pixel-art texture: cover-fitted, nearest-neighbour scaled (so the
+	// pixels stay hard), then faded into the paper towards the top. Drawn before
+	// the header so the title sits on clean paper.
+	const backdrop = c.backdrop;
+	if (backdropImg && backdrop) {
+		const aspect = backdropImg.width / backdropImg.height || 1;
+		let bw = W;
+		let bh = W / aspect;
+		if (bh < H) {
+			bh = H;
+			bw = H * aspect;
+		}
+		const bx = (W - bw) / 2;
+		const by = backdrop.position === 'center' ? (H - bh) / 2 : H - bh;
+
+		ctx.save();
+		ctx.imageSmoothingEnabled = false;
+		ctx.globalAlpha = backdrop.opacity ?? 0.45;
+		ctx.drawImage(backdropImg, bx, by, bw, bh);
+		ctx.restore();
+
+		if (backdrop.fade !== false) {
+			const paper = baseColor(c.bg);
+			const grad = ctx.createLinearGradient(0, by, 0, by + bh);
+			grad.addColorStop(0, hexToRgba(paper, 0.82));
+			grad.addColorStop(0.45, hexToRgba(paper, 0.5));
+			grad.addColorStop(1, hexToRgba(paper, 0));
+			ctx.save();
+			ctx.fillStyle = grad;
+			ctx.fillRect(bx, by, bw, bh);
+			ctx.restore();
+		}
+	}
+
 	// 7days V5: dotted ledger paper
 	if (isV5Week) {
 		ctx.save();
