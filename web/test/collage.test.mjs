@@ -186,3 +186,13 @@ test('Mochi keeps its pillowy matcha cards distinct from the cream canvas', () =
 	assert.equal(THEMES.mochi.canvas.cell.rounded, 26);
 	assert.equal(THEMES.mochi.canvas.cell.labelBg, '#2f6b4a');
 });
+
+test('fieldguide carries a faded dithered pixel backdrop', () => {
+	const bd = THEMES.fieldguide.canvas.backdrop;
+	assert.ok(bd, 'fieldguide has a backdrop');
+	assert.equal(bd.src, '/textures/dither-day.png');
+	assert.equal(bd.fade, true);
+	for (const id of ['mochi', 'nightshift']) {
+		assert.equal(THEMES[id].canvas.backdrop, undefined, `${id} has no backdrop`);
+	}
+});

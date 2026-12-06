@@ -134,6 +134,18 @@ export interface Chrome {
 	};
 }
 
+/** A dithered pixel-art texture drawn behind the sheet (the data-ledger look). */
+export interface Backdrop {
+	/** Public path of the texture, e.g. `/textures/dither-day.png`. */
+	src: string;
+	/** Overall strength; the app's default is 0.45. */
+	opacity?: number;
+	/** Where the (cover-fitted) image anchors. Default `bottom`. */
+	position?: 'bottom' | 'center';
+	/** Fade the texture into the paper towards its top so text stays readable. Default true. */
+	fade?: boolean;
+}
+
 export interface ThemeManifest {
 	id: ThemeId;
 	name: string;
@@ -156,6 +168,7 @@ export interface ThemeManifest {
 		overlay?: string | string[];
 		photoFx?: string;
 		chrome?: Chrome;
+		backdrop?: Backdrop;
 	};
 }
 
@@ -375,6 +388,8 @@ export const THEMES = {
 			chrome: {
 				frame: { inset: 26, color: '#e0ddd5', width: 1, opacity: 0.7, rounded: 16 },
 			},
+			// dithered pixel-art meadow behind the notebook, bled in from data-ledger
+			backdrop: { src: '/textures/dither-day.png', opacity: 0.45, position: 'bottom', fade: true },
 		},
 	},
 	mochi: {

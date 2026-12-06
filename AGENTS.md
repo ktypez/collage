@@ -48,6 +48,7 @@ CORS และไม่มี service ที่ต้องคอยให้ต
 | `web/src/app.css` | design system ทั้งหมด (token, component class, `@font-face`) — แก้ที่เดียว |
 | `web/static/fonts/` | ฟอนต์ self-host 4 ตัวเป็น **woff2 subset** (Latin+Thai+punctuation, 464KB จากเดิม 1.8MB) — ไม่ใช้ Google Fonts ดู `render.ts` |
 | `web/static/previews/` | รูปตัวอย่าง output ต่อธีม (`pv-<id>.jpg`) + `og.jpg` |
+| `web/static/textures/` | พื้นหลัง pixel-art แบบ dither (`dither-day.png`, 384×214) — ธีม `fieldguide` ใช้ |
 
 ธีมทั้ง 12: `7days`, `claude`, `lumen`, `post`, `studio`, `fieldguide`, `mochi`,
 `nightshift`, `glitch`, `anime`, `tape`, `press`
@@ -161,6 +162,11 @@ node scripts/richmenu.mjs --delete richmenu-xxx
  รันซ้ำได้ด้วย `node scripts/make-previews.mjs` (เปิด Vite เอง + ยิง Chromium headless
  ให้เรนเดอร์ผ่าน `renderCollage()` ตัวจริงแล้วโพสต์ JPEG กลับมาเขียนไฟล์) — อย่าเรนเดอร์
  เองด้วยเครื่องมืออื่น เพราะฟอนต์ไทยต้องให้เบราว์เซอร์ shape เอง
+- ธีมที่มีฟิลด์ `canvas.backdrop` (`{ src, opacity, position, fade }`) จะวาดพื้นหลัง
+  pixel-art แบบ **nearest-neighbour** (`ctx.imageSmoothingEnabled = false`) ให้เต็ม sheet
+  แบบ cover แล้วจางลงหากระดาษด้วย gradient (บน → ล่าง) ก่อนวาดหัวเรื่อง — `fieldguide`
+  ใช้ `dither-day.png` (คัดลอกจากโปรเจกต์ `data-ledger`, opacity 0.45) รูปถูก
+  decode ครั้งเดียวต่อ path (`loadBackdrop` ใน `render.ts`)
 - `web/src/lib/collage/layout.ts` ต้องคงค่าคงที่เดิมไว้ ไม่งั้นผลลัพธ์จะต่างจากเวอร์ชันก่อน
 - `web/src/lib/server/` คือโฟลเดอร์ที่ SvelteKit บล็อกไม่ให้เข้า client bundle — อย่าย้าย
   `r2.ts` ออกไปข้างบน ไม่งั้น secret จะหลุด
