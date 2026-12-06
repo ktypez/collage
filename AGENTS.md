@@ -34,7 +34,7 @@ CORS และไม่มี service ที่ต้องคอยให้ต
 
 | ไฟล์ | หน้าที่ |
 |---|---|
-| `web/src/lib/collage/themes.ts` | manifest ของธีมทั้ง 7 + สีประจำวัน + label/sub ของ UI |
+| `web/src/lib/collage/themes.ts` | manifest ของธีมทั้ง 12 + สีประจำวัน + label/sub ของ UI |
 | `web/src/lib/collage/layout.ts` | คณิตเลย์อเรย์ masonry (ค่าคงที่เดิมจาก `backend/collage.js`) |
 | `web/src/lib/collage/render.ts` | canvas renderer ตัวเดียวที่ใช้กับทุกธีม (backdrop → photos → foreground) |
 | `web/src/lib/server/r2.ts` | R2 ผ่าน S3 API ด้วย `aws4fetch` (ไม่ใช้ AWS SDK) |
@@ -49,8 +49,10 @@ CORS และไม่มี service ที่ต้องคอยให้ต
 | `web/static/fonts/` | ฟอนต์ self-host 4 ตัวเป็น **woff2 subset** (Latin+Thai+punctuation, 464KB จากเดิม 1.8MB) — ไม่ใช้ Google Fonts ดู `render.ts` |
 | `web/static/previews/` | รูปตัวอย่าง output ต่อธีม (`pv-<id>.jpg`) + `og.jpg` |
 
-ธีมทั้ง 7: `7days`, `claude`, `lumen`, `post`, `studio`, `cinema`, `velvet`
-(ธีม `min`/`noc`/`rack` เป็นของรุ่นเก่า ไม่มีแล้ว)
+ธีมทั้ง 12: `7days`, `claude`, `lumen`, `post`, `studio`, `fieldguide`, `mochi`,
+`nightshift`, `glitch`, `anime`, `tape`, `press`
+(ธีม `cinema`/`velvet`/`polar` ถูกถอดออก — แทนด้วยชุด editorial "field guide"
+ที่ยืมภาษาดีไซน์จากโปรเจกต์ `data-ledger`; ธีม `min`/`noc`/`rack` เป็นของรุ่นเก่า ไม่มีแล้ว)
 
 ## คำสั่ง
 
@@ -156,9 +158,9 @@ node scripts/richmenu.mjs --delete richmenu-xxx
 - รูปตัวอย่างใน `web/static/previews/` **re-render ใหม่แล้ว** (commit `0c67028`) — สร้างจาก
  แอปจริงด้วยรูป Unsplash 6 ใบ (seed `team-a`..`team-f`, picsum.photos) ย่อเหลือ 1400px
  q84 (~210KB/ไฟล์) ใช้แค่ใน theme picker จึงไม่ต้องเต็ม 2160px
- ถ้าจะ re-render ใหม่: เปิด dev server แล้วรันสคริปต์ที่ไล่ธีมทั้ง 9 แล้ว save ผลจาก
- `<img class="result-img">` (blob URL ของ JPEG ที่แอปเพิ่งเรนเดอร์) — อย่าเรนเดอร์เอง
- เพราะฟอนต์ไทยต้องให้เบราว์เซอร์ shape เอง
+ รันซ้ำได้ด้วย `node scripts/make-previews.mjs` (เปิด Vite เอง + ยิง Chromium headless
+ ให้เรนเดอร์ผ่าน `renderCollage()` ตัวจริงแล้วโพสต์ JPEG กลับมาเขียนไฟล์) — อย่าเรนเดอร์
+ เองด้วยเครื่องมืออื่น เพราะฟอนต์ไทยต้องให้เบราว์เซอร์ shape เอง
 - `web/src/lib/collage/layout.ts` ต้องคงค่าคงที่เดิมไว้ ไม่งั้นผลลัพธ์จะต่างจากเวอร์ชันก่อน
 - `web/src/lib/server/` คือโฟลเดอร์ที่ SvelteKit บล็อกไม่ให้เข้า client bundle — อย่าย้าย
   `r2.ts` ออกไปข้างบน ไม่งั้น secret จะหลุด

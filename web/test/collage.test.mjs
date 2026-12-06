@@ -160,12 +160,16 @@ test('the day presets cover every weekday with three colours', () => {
 	}
 });
 
-test('Polaroid captions use a distinct paper band without covering the photo', () => {
-	const cell = THEMES.polar.canvas.cell;
-	assert.equal(cell.labelBg, '#fffdf8');
-	assert.equal(cell.labelColor, '#1a1a1a');
-	assert.equal(cell.labelPosition, 'bottom-center');
-	assert.equal(cell.labelHeight, 30);
+test('the field-guide trio replaces cinema, velvet and polaroid', () => {
+	for (const gone of ['cinema', 'velvet', 'polar']) {
+		assert.ok(!(gone in THEMES), `${gone} is removed`);
+	}
+	for (const id of ['fieldguide', 'mochi', 'nightshift']) {
+		assert.ok(THEME_IDS.includes(id), `${id} is registered`);
+		assert.equal(THEMES[id].canvas.header.font, 'serif');
+	}
+	assert.equal(THEMES.fieldguide.canvas.cell.labelBg, '#141413');
+	assert.equal(THEMES.nightshift.canvas.cell.labelBg, '#f6c843');
 });
 
 test('theme registry has unique ids matching its manifest keys', () => {
@@ -178,7 +182,7 @@ test('Anime avoids a redundant inset frame around its rounded cards', () => {
 	assert.equal(THEMES.anime.canvas.cell.rounded, 28);
 });
 
-test('Velvet cards separate photos from the dark canvas', () => {
-	assert.equal(THEMES.velvet.canvas.cell.bg, '#f8e9e7');
-	assert.equal(THEMES.velvet.canvas.cell.border, '#9a6681');
+test('Mochi keeps its pillowy matcha cards distinct from the cream canvas', () => {
+	assert.equal(THEMES.mochi.canvas.cell.rounded, 26);
+	assert.equal(THEMES.mochi.canvas.cell.labelBg, '#2f6b4a');
 });
