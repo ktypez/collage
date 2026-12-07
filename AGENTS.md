@@ -45,10 +45,10 @@ CORS และไม่มี service ที่ต้องคอยให้ต
 | `web/src/routes/api/collage/+server.ts` | รับ JPEG (ตัวเต็ม + preview) → R2 → คืน public URL |
 | `web/src/routes/api/cleanup/+server.ts` | ลบรูปเก่ากว่า 7 วัน (cron) |
 | `web/src/routes/api/webhook/+server.ts` | LINE Messaging API webhook |
-| `web/src/app.css` | design system ทั้งหมด (token, component class, `@font-face`) — แก้ที่เดียว |
+| `web/src/app.css` | skin ของหน้าเว็บทั้งหมด — **"Field Guide"** (sourced จาก `data-ledger`): กระดาษโทนเย็น, serif หัวเรื่อง, ปุ่ม pill, พื้นหลัง dither — token + component class + `@font-face` แก้ที่เดียว |
 | `web/static/fonts/` | ฟอนต์ self-host 4 ตัวเป็น **woff2 subset** (Latin+Thai+punctuation, 464KB จากเดิม 1.8MB) — ไม่ใช้ Google Fonts ดู `render.ts` |
 | `web/static/previews/` | รูปตัวอย่าง output ต่อธีม (`pv-<id>.jpg`) + `og.jpg` |
-| `web/static/textures/` | พื้นหลัง pixel-art แบบ dither (`dither-day.png`, 384×214) — ธีม `fieldguide` ใช้ |
+| `web/static/textures/` | พื้นหลัง pixel-art แบบ dither (`dither-day.png` / `dither-night.png`, 384×214) — ใช้ทั้งหน้าเว็บ (body backdrop ตาม light/dark) และธีม `fieldguide` |
 
 ธีมทั้ง 12: `7days`, `claude`, `lumen`, `post`, `studio`, `fieldguide`, `mochi`,
 `nightshift`, `glitch`, `anime`, `tape`, `press`
@@ -167,6 +167,12 @@ node scripts/richmenu.mjs --delete richmenu-xxx
   แบบ cover แล้วจางลงหากระดาษด้วย gradient (บน → ล่าง) ก่อนวาดหัวเรื่อง — `fieldguide`
   ใช้ `dither-day.png` (คัดลอกจากโปรเจกต์ `data-ledger`, opacity 0.45) รูปถูก
   decode ครั้งเดียวต่อ path (`loadBackdrop` ใน `render.ts`)
+- หน้าเว็บทั้งหน้าถูก reskin เป็น **"Field Guide"** แล้ว (ทั้ง light และ dark) — `web/src/app.css`
+  override token ของ mcky-ui (palette + `--font-serif` + ปุ่ม tactile pill) โดยยัง import
+  `@mcky/ui/core.css` ไว้ใช้แค่โครงสร้าง (radii/density/component class); `app.html` ตั้ง
+  `data-palette="fieldguide"` แล้ว `body::before` วาด dither backdrop ตาม `prefers-color-scheme`
+  (`dither-day`/`dither-night`) — หัวเรื่อง (`brand-name`, `studio-title`, `result-title`)
+  เป็น serif (Source Serif 4 / Noto Serif Thai)
 - `web/src/lib/collage/layout.ts` ต้องคงค่าคงที่เดิมไว้ ไม่งั้นผลลัพธ์จะต่างจากเวอร์ชันก่อน
 - `web/src/lib/server/` คือโฟลเดอร์ที่ SvelteKit บล็อกไม่ให้เข้า client bundle — อย่าย้าย
   `r2.ts` ออกไปข้างบน ไม่งั้น secret จะหลุด

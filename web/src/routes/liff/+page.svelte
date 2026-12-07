@@ -147,7 +147,7 @@
 	{/if}
 
 	<footer class="footer">
-		<span>Collage Studio <span class="dot"></span> V5 Paper Pop</span>
+		<span>Collage Studio <span class="dot"></span> Field Guide</span>
 		<span>LIFF · LINE Messaging API</span>
 	</footer>
 </div>
