@@ -280,7 +280,18 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
 .panel { min-width: 0; }
 .section-label { margin-bottom: 12px; }
 @media (min-width: 760px) {
-  .grid-2 { grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr); gap: 24px; }
+  /* Four-corner composition: photos top-left, details top-right, style
+     bottom-left, create bottom-right — both columns finish on the same line
+     instead of leaving a gap under the shorter one. */
+  .grid-2 {
+    grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
+    grid-template-areas: "photos details" "style action";
+    gap: 24px;
+  }
+  .panel-photos { grid-area: photos; }
+  .panel-style { grid-area: style; }
+  .panel-aside { grid-area: details; }
+  .panel-action { grid-area: action; align-self: end; }
   .studio { padding: 24px; }
 }
 @media (max-width: 420px) {
