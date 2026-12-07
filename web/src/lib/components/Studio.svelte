@@ -273,13 +273,13 @@
 	</div>
 
 	<div class="grid-2">
-		<section class="panel">
+		<section class="panel panel-photos">
 			<p class="label section-label">01 · รูปของคุณ</p>
 			<FileDrop count={files.length} ondrop={addFiles} />
 			<PhotoGrid {urls} onremove={removeFile} onreorder={reorder} />
 		</section>
 
-		<section class="panel">
+		<section class="panel panel-aside">
 			<p class="label section-label">02 · รายละเอียด</p>
 
 			<div class="field-group">
@@ -299,12 +299,14 @@
 				<span class="label label-like" id="dateLabel">วันที่</span>
 				<DatePicker value={date} onchange={(iso) => (date = iso)} />
 			</div>
+		</section>
 
-			<div class="field-group">
-				<span class="label label-like">สไตล์</span>
-				<ThemePicker {theme} {preset} ontheme={(t) => (theme = t)} onpreset={(p) => (preset = p)} />
-			</div>
+		<section class="panel panel-style">
+			<p class="label section-label">03 · สไตล์</p>
+			<ThemePicker {theme} {preset} ontheme={(t) => (theme = t)} onpreset={(p) => (preset = p)} />
+		</section>
 
+		<section class="panel panel-action">
 			<div class="create-bar">
 				<SharedButton type="button" variant="primary" class={busy ? 'btn btn-acc btn-primary loading' : 'btn btn-acc btn-primary'} disabled={busy} onclick={generate}>
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-6-6-6"/><path d="M12 19h9"/></svg>
