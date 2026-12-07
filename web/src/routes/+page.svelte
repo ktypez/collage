@@ -41,7 +41,7 @@
 			</div>
 			<div class="brand-text">
 				<div class="brand-name">Collage <span>Studio</span></div>
-				<div class="brand-sub">Paper Pop · V5</div>
+				<div class="brand-sub">Field Guide</div>
 			</div>
 		</div>
 		<div class="top-actions">
@@ -73,7 +73,7 @@
 	{/if}
 
 	<footer class="footer">
-		<span>Collage Studio <span class="dot"></span> V5 Paper Pop</span>
+		<span>Collage Studio <span class="dot"></span> Field Guide</span>
 		<span>เรนเดอร์ในเบราว์เซอร์</span>
 	</footer>
 </div>
