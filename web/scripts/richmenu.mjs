@@ -53,20 +53,20 @@ const W = 2500;
 const H = 843;
 const COL = W / CELLS.length;
 
-/* V5 Paper Pop palette (matches web UI) so the menu matches the product. */
+/* Field-Guide palette (matches the web UI skin) so the menu matches the product. */
 const C = {
-	bg: '#f6f2e9',
-	paper2: '#eee9db',
-	surface: '#fffdf6',
-	border: '#e6dfcc',
-	rule2: '#cfc5a9',
-	ink: '#28251d',
-	text: '#28251d',
-	muted: '#6f685b',
-	faint: '#a29a89',
-	accent: '#158068',
-	accentInk: '#0c5b44',
-	accentTint: '#e2f2e8',
+	bg: '#f7f6f2',
+	surface: '#ffffff',
+	border: '#d9d6ce',
+	rule: '#e8e6e0',
+	ink: '#141413',
+	text: '#141413',
+	muted: '#4f4d48',
+	faint: '#6f6c65',
+	paper: '#f7f6f2',
+	sun: '#e9a800',
+	sunInk: '#8a5a00',
+	shadow: 'rgba(20,18,12,0.10)',
 };
 
 const NAME = 'COLLAGE หลัก';
@@ -99,14 +99,20 @@ function fontData(name) {
 	return `data:${mime};base64,${buf.toString('base64')}`;
 }
 
+/* Any static asset as a data URI — the dithered backdrop is inlined too. */
+function fileData(rel, mime) {
+	const buf = readFileSync(join(WEB, rel));
+	return `data:${mime};base64,${buf.toString('base64')}`;
+}
+
+const TEXTURE = fileData('static/textures/dither-day.png', 'image/png');
+
 function buildHtml() {
 	return `<!doctype html>
 <meta charset="utf-8">
 <style>
-	@font-face { font-family: 'Sora'; src: url('${fontData('sora-latin-400-normal.woff2')}'); font-weight: 400; }
-	@font-face { font-family: 'Sora'; src: url('${fontData('sora-latin-700-normal.woff2')}'); font-weight: 700; }
-	@font-face { font-family: 'Sora'; src: url('${fontData('sora-latin-800-normal.woff2')}'); font-weight: 800; }
-	@font-face { font-family: 'Noto Sans Thai'; src: url('${fontData('NotoSansThai.woff2')}'); font-weight: 100 900; }
+	@font-face { font-family: 'Source Serif 4'; src: url('${fontData('SourceSerif4.woff2')}'); font-weight: 400 900; }
+	@font-face { font-family: 'Noto Serif Thai'; src: url('${fontData('NotoSerifThai.woff2')}'); font-weight: 100 900; }
 	@font-face { font-family: 'JetBrains Mono'; src: url('${fontData('JetBrainsMono.woff2')}'); font-weight: 400 700; }
 	html, body { margin: 0; padding: 0; background: ${C.bg}; }
 </style>
@@ -115,6 +121,7 @@ function buildHtml() {
 const CELLS = ${JSON.stringify(CELLS)};
 const C = ${JSON.stringify(C)};
 const W = ${W}, H = ${H}, COL = ${COL};
+const TEXTURE = ${JSON.stringify(TEXTURE)};
 
 function roundRect(ctx, x, y, w, h, r) {
 	ctx.beginPath();
@@ -165,19 +172,30 @@ const ICONS = {
 	},
 };
 
-function draw() {
+function draw(texture) {
 	const ctx = document.getElementById('c').getContext('2d');
 
-	// V5 paper background + dotted grid
+	// cool paper
 	ctx.fillStyle = C.bg;
 	ctx.fillRect(0, 0, W, H);
-	ctx.fillStyle = 'rgba(230, 223, 204, 0.95)';
-	for (let y = 18; y < H; y += 22) {
-		for (let x = 18; x < W; x += 22) {
-			ctx.beginPath();
-			ctx.arc(x, y, 1.1, 0, Math.PI * 2);
-			ctx.fill();
-		}
+
+	// dithered pixel meadow behind everything: cover-fitted to the bottom,
+	// nearest-neighbour scaled, then faded into the paper towards the top.
+	if (texture && texture.width) {
+		const scale = Math.max(W / texture.width, H / texture.height);
+		const dw = texture.width * scale;
+		const dh = texture.height * scale;
+		ctx.save();
+		ctx.imageSmoothingEnabled = false;
+		ctx.globalAlpha = 0.55;
+		ctx.drawImage(texture, (W - dw) / 2, H - dh, dw, dh);
+		ctx.restore();
+		const fade = ctx.createLinearGradient(0, 0, 0, H);
+		fade.addColorStop(0, 'rgba(247,246,242,0.95)');
+		fade.addColorStop(0.5, 'rgba(247,246,242,0.75)');
+		fade.addColorStop(1, 'rgba(247,246,242,0.30)');
+		ctx.fillStyle = fade;
+		ctx.fillRect(0, 0, W, H);
 	}
 
 	CELLS.forEach((cell, i) => {
@@ -187,72 +205,83 @@ function draw() {
 		const by = 28;
 		const bw = COL - pad * 2;
 		const bh = H - by * 2;
-		const r = 28;
+		const r = 18;
 
-		// hard offset shadow (sticker)
-		roundRect(ctx, bx + 6, by + 6, bw, bh, r);
-		ctx.fillStyle = C.ink;
-		ctx.fill();
-
-		// card
+		// card: white surface, hairline border, soft lift (no hard offset)
+		ctx.save();
+		ctx.shadowColor = C.shadow;
+		ctx.shadowBlur = 22;
+		ctx.shadowOffsetY = 8;
 		roundRect(ctx, bx, by, bw, bh, r);
 		ctx.fillStyle = C.surface;
 		ctx.fill();
-		ctx.lineWidth = 3;
-		ctx.strokeStyle = C.ink;
+		ctx.restore();
+		roundRect(ctx, bx, by, bw, bh, r);
+		ctx.lineWidth = 1.5;
+		ctx.strokeStyle = C.border;
 		ctx.stroke();
 
-		// accent tab
-		roundRect(ctx, bx + 30, by + 30, 58, 10, 5);
-		ctx.fillStyle = C.accent;
-		ctx.fill();
-		ctx.lineWidth = 2;
-		ctx.strokeStyle = C.ink;
-		ctx.stroke();
-
-		ctx.textAlign = 'left';
-		ctx.fillStyle = C.muted;
-		ctx.font = '700 30px "JetBrains Mono", monospace';
-		ctx.fillText(cell.num, bx + 34, by + 94);
-
-		// ghost icon: large, faint, fills the card behind content (no blocking circle)
-		const gSize = bw * 0.78;
+		// ghost icon behind the content — faint ink
+		const gSize = bw * 0.62;
 		const gcx = bx + bw / 2;
-		const gcy = by + bh * 0.5;
+		const gcy = by + bh * 0.46;
 		ctx.save();
-		ctx.globalAlpha = 0.13;
+		ctx.globalAlpha = 0.08;
 		ctx.translate(gcx - gSize / 2, gcy - gSize / 2);
 		ctx.scale(gSize / 24, gSize / 24);
-		ctx.strokeStyle = C.accent;
-		ctx.lineWidth = 1.4;
+		ctx.strokeStyle = C.ink;
+		ctx.lineWidth = 1.6;
 		ctx.lineCap = 'round';
 		ctx.lineJoin = 'round';
 		ICONS[cell.icon](ctx);
 		ctx.restore();
 
-		// sub label (mono)
-		ctx.textAlign = 'center';
-		ctx.fillStyle = C.accentInk;
-		ctx.font = '700 30px "JetBrains Mono", monospace';
-		ctx.fillText('✳ ' + cell.sub, bx + bw / 2, by + 520);
+		// number chip (ink), like the field-guide card label
+		ctx.font = '700 26px "JetBrains Mono", monospace';
+		const chipW = ctx.measureText(cell.num).width + 28;
+		roundRect(ctx, bx + 34, by + 34, chipW, 42, 8);
+		ctx.fillStyle = C.ink;
+		ctx.fill();
+		ctx.fillStyle = C.bg;
+		ctx.textAlign = 'left';
+		ctx.textBaseline = 'middle';
+		ctx.fillText(cell.num, bx + 34 + 14, by + 34 + 22);
 
-		// title
+		// sub kicker: sunflower ✳ + mono label
+		ctx.textBaseline = 'alphabetic';
+		ctx.font = '700 30px "JetBrains Mono", monospace';
+		const marker = '✳ ';
+		const mw = ctx.measureText(marker).width;
+		const tw = ctx.measureText(cell.sub).width;
+		const startX = bx + bw / 2 - (mw + tw) / 2;
+		const subY = by + 520;
+		ctx.textAlign = 'left';
+		ctx.fillStyle = C.sun;
+		ctx.fillText(marker, startX, subY);
+		ctx.fillStyle = C.muted;
+		ctx.fillText(cell.sub, startX + mw, subY);
+
+		// title (serif)
+		ctx.textAlign = 'center';
 		ctx.fillStyle = C.text;
-		ctx.font = '700 58px "Noto Sans Thai", "Sora", sans-serif';
+		ctx.font = '400 60px "Source Serif 4", "Noto Serif Thai", serif';
 		ctx.fillText(cell.title, bx + bw / 2, by + bh - 104);
 	});
-
-	// no separator rules — cards define the grid in V5
 }
 
-// Draw only once the Thai + Latin faces are actually usable, otherwise the
-// screenshot races the font load and Thai falls back to a system face.
+// Draw only once the serif + mono faces are usable and the backdrop has
+// decoded, otherwise the screenshot races the font/image load.
 Promise.all([
-	document.fonts.load('700 58px "Noto Sans Thai"'),
-	document.fonts.load('700 58px "Sora"'),
+	document.fonts.load('400 60px "Source Serif 4"'),
+	document.fonts.load('400 60px "Noto Serif Thai"'),
 	document.fonts.load('700 30px "JetBrains Mono"'),
-]).then(() => document.fonts.ready).then(() => {
-	draw();
+]).then(() => document.fonts.ready).then(() => new Promise((resolve) => {
+	const img = new Image();
+	img.onload = () => resolve(img);
+	img.onerror = () => resolve(null);
+	img.src = TEXTURE;
+})).then((texture) => {
+	draw(texture);
 	document.title = 'rendered';
 });
 </script>`;
