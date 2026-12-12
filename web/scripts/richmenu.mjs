@@ -42,11 +42,11 @@ const CHROME = process.env.CHROMIUM ?? 'chromium';
 const LIFF_ID = env('LIFF_ID') || env('PUBLIC_LIFF_ID') || '2010606328-7UnH1Yre';
 
 const CELLS = [
-	{ num: '01', icon: 'collage', title: 'ส่งรูปงาน', sub: 'COLLAGE', uri: `https://liff.line.me/${LIFF_ID}` },
-	{ num: '02', icon: 'truck', title: 'บันทึกงาน', sub: 'TRUCK', uri: 'https://truck.mcky.space' },
-	{ num: '03', icon: 'data', title: 'เปิดหน้าลูกค้า', sub: 'CLIENT DATA', uri: 'https://data.mcky.space' },
-	{ num: '04', icon: 'rider', title: 'ไรเดอร์', sub: 'RIDER', uri: 'https://rider.ezzytransporter.com/' },
-	{ num: '05', icon: 'portal', title: 'เปิดสมาชิก', sub: 'PORTAL', uri: 'https://me.mcky.space' },
+	{ icon: 'collage', title: 'ส่งรูปงาน', sub: 'COLLAGE', uri: `https://liff.line.me/${LIFF_ID}` },
+	{ icon: 'truck', title: 'บันทึกงาน', sub: 'TRUCK', uri: 'https://truck.mcky.space' },
+	{ icon: 'data', title: 'เปิดหน้าลูกค้า', sub: 'CLIENT DATA', uri: 'https://data.mcky.space' },
+	{ icon: 'rider', title: 'ไรเดอร์', sub: 'RIDER', uri: 'https://rider.ezzytransporter.com/' },
+	{ icon: 'portal', title: 'เปิดสมาชิก', sub: 'PORTAL', uri: 'https://me.mcky.space' },
 ];
 
 const W = 2500;
@@ -236,19 +236,9 @@ function draw(texture) {
 		ICONS[cell.icon](ctx);
 		ctx.restore();
 
-		// number chip (ink), like the field-guide card label
-		ctx.font = '700 26px "JetBrains Mono", monospace';
-		const chipW = ctx.measureText(cell.num).width + 28;
-		roundRect(ctx, bx + 34, by + 34, chipW, 42, 8);
-		ctx.fillStyle = C.ink;
-		ctx.fill();
-		ctx.fillStyle = C.bg;
-		ctx.textAlign = 'left';
-		ctx.textBaseline = 'middle';
-		ctx.fillText(cell.num, bx + 34 + 14, by + 34 + 22);
-
 		// sub kicker: sunflower ✳ + mono label
 		ctx.textBaseline = 'alphabetic';
+		ctx.textAlign = 'left';
 		ctx.font = '700 30px "JetBrains Mono", monospace';
 		const marker = '✳ ';
 		const mw = ctx.measureText(marker).width;
