@@ -80,6 +80,10 @@ node scripts/richmenu.mjs --delete richmenu-xxx
 ```
 
 แก้เมนู = แก้ `CELLS` กับสีใน `web/scripts/richmenu.mjs` แล้ว `--deploy` ซ้ำ
+ดีไซน์เป็น **field-guide** ให้ตรงกับหน้าเว็บ: กระดาษโทนเย็น `#f7f6f2`, หัวข้อ serif
+(Source Serif 4 / Noto Serif Thai), chip หมายเลขสี ink, kicker `✳` สี sunflower,
+การ์ดขอบบาง + เงานุ่ม และ dither backdrop (`static/textures/dither-day.png`) ที่ inline
+เป็น data URI แล้ววาดแบบ pixelated
 สคริปต์ไม่พึ่ง dependency ใด ๆ: วาดบน `<canvas>` แล้ว screenshot ด้วย Chromium
 ของเครื่อง (`--no-sandbox` จำเป็นบน Alpine ไม่งั้นไม่ได้ไฟล์) — เหตุผลเดียวกับที่
 คอลลาจเรนเดอร์ในเบราว์เซอร์ คืออักษรไทยจะ shape ถูกเฉพาะเมื่อเบราว์เซอร์เป็นคนวาด
