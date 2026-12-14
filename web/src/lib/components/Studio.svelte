@@ -272,38 +272,49 @@
 		</div>
 	</div>
 
-	<div class="grid-2">
+	<div class="steps">
 		<section class="panel panel-photos">
-			<p class="label section-label">01 · รูปของคุณ</p>
+			<div class="step-head">
+				<span class="step-no">01</span>
+				<p class="step-title">รูปของคุณ</p>
+			</div>
 			<FileDrop count={files.length} ondrop={addFiles} />
 			<PhotoGrid {urls} onremove={removeFile} onreorder={reorder} />
 		</section>
 
-		<section class="panel panel-aside">
-			<p class="label section-label">02 · รายละเอียด</p>
-
-			<div class="field-group">
-				<label class="label field-label" for="nameInput">ชื่อ</label>
-				<input
-					id="nameInput"
-					class="input field"
-					type="text"
-					placeholder="ชื่อของคุณ"
-					inputmode="text"
-					autocomplete="name"
-					bind:value={name}
-				/>
+		<section class="panel panel-style">
+			<div class="step-head">
+				<span class="step-no">02</span>
+				<p class="step-title">ธีม</p>
 			</div>
-
-			<div class="field-group">
-				<span class="label label-like" id="dateLabel">วันที่</span>
-				<DatePicker value={date} onchange={(iso) => (date = iso)} />
-			</div>
+			<ThemePicker {theme} {preset} ontheme={(t) => (theme = t)} onpreset={(p) => (preset = p)} />
 		</section>
 
-		<section class="panel panel-style">
-			<p class="label section-label">03 · สไตล์</p>
-			<ThemePicker {theme} {preset} ontheme={(t) => (theme = t)} onpreset={(p) => (preset = p)} />
+		<section class="panel panel-aside">
+			<div class="step-head">
+				<span class="step-no">03</span>
+				<p class="step-title">รายละเอียด</p>
+			</div>
+
+			<div class="field-row">
+				<div class="field-group">
+					<label class="label field-label" for="nameInput">ชื่อ</label>
+					<input
+						id="nameInput"
+						class="input field"
+						type="text"
+						placeholder="ชื่อของคุณ"
+						inputmode="text"
+						autocomplete="name"
+						bind:value={name}
+					/>
+				</div>
+
+				<div class="field-group">
+					<span class="label label-like" id="dateLabel">วันที่</span>
+					<DatePicker value={date} onchange={(iso) => (date = iso)} />
+				</div>
+			</div>
 		</section>
 
 		<section class="panel panel-action">

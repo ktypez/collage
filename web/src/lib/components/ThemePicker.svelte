@@ -29,7 +29,7 @@
 	const showDayPicker = $derived(theme === '7days');
 </script>
 
-<div class="theme-chip-row" role="radiogroup" aria-label="สไตล์">
+<div class="theme-chip-row" role="radiogroup" aria-label="ธีม">
 	{#each THEME_IDS as id (id)}
 		<button
 			type="button"
@@ -79,7 +79,7 @@
 	</button>
 	{#if previewOpen}
 		<div class="theme-preview-body" in:fly={{ y: 10, duration: 220, opacity: 0.01 }} out:fade={{ duration: 120 }}>
-			<img src={previewSrc} alt={`ตัวอย่าง output สไตล์ ${previewCap}`} />
+			<img src={previewSrc} alt={`ตัวอย่าง output ธีม ${previewCap}`} />
 		</div>
 	{/if}
 </div>
