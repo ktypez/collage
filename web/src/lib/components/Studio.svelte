@@ -204,7 +204,7 @@
 			const images = await loadImages(files);
 			// Photos beyond one full sheet become extra sheets: the planner
 			// splits by real sheet height under this theme (<=9 per sheet,
-			// <=2400px tall, heights balanced), not by photo count alone.
+			// <=3840px tall, heights balanced), not by photo count alone.
 			const plan = planSheets(images, THEMES[theme], name.trim());
 			const made: Result[] = [];
 			const localUrls: string[] = [];

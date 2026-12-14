@@ -75,8 +75,11 @@ export interface SheetLimits {
 export const SHEET_MAX_IMAGES = 9;
 /** ...and grows at most this tall (px). Photo count alone cannot judge fullness:
  *  nine 9:16 portraits stand 3795px tall at W=2160 where nine 16:9 landscapes
- *  reach only 1695px, so the planner measures height with the real layout. */
-export const SHEET_MAX_HEIGHT = 2400;
+ *  reach only 1695px, so the planner measures height with the real layout.
+ *  The cap itself is a full 9:16 portrait sheet at W (2160 × 16/9 = 3840px,
+ *  near phone-screen proportions): tall enough that nine portraits fit one
+ *  sheet, short enough that twenty portraits still split three ways. */
+export const SHEET_MAX_HEIGHT = 3840;
 
 /**
  * Partition photos (order preserved) into contiguous sheets that each hold at
@@ -123,9 +126,9 @@ export function planSheetCounts(
 			? a.sheets < b.sheets
 			: a.maxH !== b.maxH
 				? a.maxH < b.maxH
-				: a.sumSq !== b.sumSq
-					? a.sumSq < b.sumSq
-					: a.sumSqN < b.sumSqN;
+				: a.sumSqN !== b.sumSqN
+					? a.sumSqN < b.sumSqN
+					: a.sumSq < b.sumSq;
 
 	const dp: Array<Best | null> = Array.from({ length: n + 1 }, () => null);
 	dp[0] = { sheets: 0, maxH: 0, sumSq: 0, sumSqN: 0, prev: -1 };
