@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 
 import {
 	cols,
+	compose,
 	fmtDate,
 	masonry,
 	parseColor,
@@ -160,7 +161,7 @@ test('the day presets cover every weekday with three colours', () => {
 	}
 });
 
-test('the field-guide trio replaces cinema, velvet and polaroid', () => {
+test('the field-guide trio keeps its serif headers', () => {
 	for (const gone of ['cinema', 'velvet', 'polar']) {
 		assert.ok(!(gone in THEMES), `${gone} is removed`);
 	}
@@ -168,8 +169,12 @@ test('the field-guide trio replaces cinema, velvet and polaroid', () => {
 		assert.ok(THEME_IDS.includes(id), `${id} is registered`);
 		assert.equal(THEMES[id].canvas.header.font, 'serif');
 	}
-	assert.equal(THEMES.fieldguide.canvas.cell.labelBg, '#141413');
-	assert.equal(THEMES.nightshift.canvas.cell.labelBg, '#f6c843');
+	// The notebook themes move the photo number into a caption band instead of
+	// a floating chip over the image.
+	assert.equal(THEMES.fieldguide.canvas.cell.caption, true);
+	assert.equal(THEMES.nightshift.canvas.cell.caption, true);
+	assert.equal(THEMES.fieldguide.canvas.cell.labelBg, undefined);
+	assert.equal(THEMES.nightshift.canvas.cell.labelBg, undefined);
 });
 
 test('theme registry has unique ids matching its manifest keys', () => {
@@ -177,9 +182,11 @@ test('theme registry has unique ids matching its manifest keys', () => {
 	for (const id of THEME_IDS) assert.equal(THEMES[id].id, id);
 });
  
-test('Anime avoids a redundant inset frame around its rounded cards', () => {
+test('Anime draws fixed manga panels instead of a second inset frame', () => {
 	assert.deepEqual(THEMES.anime.canvas.chrome, {});
-	assert.equal(THEMES.anime.canvas.cell.rounded, 28);
+	assert.equal(THEMES.anime.canvas.composition.cols, 2);
+	assert.equal(THEMES.anime.canvas.composition.aspect, 4 / 5);
+	assert.equal(THEMES.anime.canvas.cell.border, '#1c1c1c');
 });
 
 test('Mochi keeps its pillowy matcha cards distinct from the cream canvas', () => {
@@ -195,4 +202,105 @@ test('fieldguide carries a faded dithered pixel backdrop', () => {
 	for (const id of ['mochi', 'nightshift']) {
 		assert.equal(THEMES[id].canvas.backdrop, undefined, `${id} has no backdrop`);
 	}
+});
+
+test('compose with no options keeps the old masonry geometry', () => {
+	const sizes = [
+		{ w: 4000, h: 3000 },
+		{ w: 3000, h: 4000 },
+		{ w: 1000, h: 1000 },
+		{ w: 2000, h: 2000 },
+		{ w: 800, h: 1600 },
+	];
+	const a = masonry(sizes, { headerH: HEADER_H, hasBoth: true });
+	const b = compose(sizes, { headerH: HEADER_H, hasBoth: true });
+	assert.deepEqual(b, a);
+	assert.deepEqual(b.placements, a.placements);
+});
+
+test('compose can add a full-width masthead above the grid', () => {
+	const sizes = Array.from({ length: 7 }, () => ({ w: 1200, h: 800 }));
+	const L = compose(sizes, { headerH: HEADER_H, cols: 2, lead: 'full', leadAspect: 2.5 });
+	assert.equal(L.placements.length, sizes.length);
+	const [lead, ...rest] = L.placements;
+	assert.equal(lead.lead, true);
+	assert.equal(lead.colIdx, -1);
+	assert.equal(lead.cw, W - 192);
+	assert.equal(lead.ih, Math.round(lead.iw / 2.5));
+	// The masthead spans the sheet; the grid below resumes in two columns.
+	assert.deepEqual([...new Set(rest.map((p) => p.colIdx))].sort(), [0, 1]);
+	for (const p of rest) assert.ok(p.y >= lead.ch);
+});
+
+test('compose can fix the aspect ratio and narrow the paper strip', () => {
+	const sizes = Array.from({ length: 6 }, () => ({ w: 1000, h: 1500 }));
+	const L = compose(sizes, { headerH: HEADER_H, cols: 2, aspect: 1, width: 1400, gutter: 34 });
+	assert.equal(L.cardW, Math.floor((1400 - 192 - 34) / 2));
+	assert.ok(L.left > 0, 'narrow strip is centred, not flush left');
+	for (const p of L.placements) {
+		assert.equal(p.ih, Math.round(p.iw / 1));
+		assert.ok(p.x >= L.left && p.x + p.iw <= L.left + 1400);
+	}
+});
+
+test('compose reserves a caption band inside each card', () => {
+	const sizes = [{ w: 1000, h: 1000 }, { w: 1000, h: 1000 }];
+	const plain = compose(sizes, { headerH: HEADER_H, cols: 2 });
+	const captioned = compose(sizes, { headerH: HEADER_H, cols: 2, captionH: 66 });
+	assert.equal(captioned.placements[0].ch, plain.placements[0].ch + 66);
+	assert.equal(captioned.contentH, plain.contentH + 66);
+});
+
+test('the roster is fifteen themes, with no studio and three wildcards', () => {
+	assert.equal(THEME_IDS.length, 15);
+	assert.ok(!('studio' in THEMES), 'studio was folded into nightshift/glitch');
+	for (const id of ['film', 'stickers', 'receipt', 'chat']) {
+		assert.ok(THEME_IDS.includes(id), `${id} is registered`);
+	}
+	assert.equal(new Set(THEME_IDS).size, THEME_IDS.length);
+});
+
+test('the film roll is two narrow strips of numbered frames', () => {
+	const c = THEMES.film.canvas;
+	assert.equal(c.composition?.cols, 2, 'two strips side by side, so the sheet stays square');
+	assert.equal(c.composition?.width, 1800, 'the pair of strips is centred on the desk');
+	assert.ok(c.sprockets && c.sprockets.width && c.sprockets.gap, 'sprocket holes down every strip edge');
+	assert.equal(c.cell.labelShape, 'plain');
+	assert.ok((c.cell.padBottom ?? 0) >= 40, 'room under the frame for the frame number');
+	assert.equal(c.cell.label, '{n}A');
+	assert.equal(c.cell.labelPerColumn, true, 'each strip counts from 01A again');
+});
+
+test('compose can lay a single column out as one endless strip', () => {
+	const sizes = Array.from({ length: 6 }, () => ({ w: 1000, h: 1500 }));
+	const L = compose(sizes, { headerH: HEADER_H, cols: 1, aspect: 1.5, width: 1020 });
+	assert.equal(L.cardW, 1020 - 192);
+	assert.ok(L.left > 0, 'the strip is centred');
+	assert.equal(new Set(L.placements.map((p) => p.colIdx)).size, 1, 'everything stacks in one column');
+});
+
+test('the three chaotic themes each own a different mechanism', () => {
+	const stickers = THEMES.stickers.canvas.cell;
+	assert.ok(stickers.tape, 'stickers uses washi tape');
+	assert.ok(stickers.stickers?.glyphs.length >= 4, 'stickers stamps vector doodles');
+	assert.ok(stickers.tilt > 0, 'stickers tilts the cards');
+
+	const receipt = THEMES.receipt.canvas;
+	assert.equal(receipt.paper?.zigzag, true, 'receipt tears off the roll');
+	assert.equal(receipt.cell.borderStyle, 'dashed');
+	assert.equal(receipt.footer?.barcode, true);
+
+	const chat = THEMES.chat.canvas.cell;
+	assert.equal(chat.tail, 'alternate', 'chat draws speech-bubble tails');
+	assert.equal(chat.bgPalette?.length, 2, 'chat alternates white and green bubbles');
+});
+
+test('themes differ structurally, not only by palette', () => {
+	const comps = THEME_IDS.map((id) => THEMES[id].canvas.composition ?? {});
+	const colCounts = new Set(comps.map((c) => c.cols));
+	assert.ok(colCounts.has(2) && colCounts.has(3), 'both two- and three-column sheets exist');
+	assert.ok(comps.some((c) => c.aspect), 'some themes cover-crop to a fixed aspect');
+	assert.ok(comps.some((c) => c.lead), 'one theme leads with a masthead photo');
+	assert.ok(comps.some((c) => c.width), 'one theme prints on a narrow paper strip');
+	assert.ok(THEME_IDS.filter((id) => THEMES[id].canvas.cell.caption).length >= 3, 'caption bands are not a one-off');
 });

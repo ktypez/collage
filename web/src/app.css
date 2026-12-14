@@ -442,8 +442,14 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
 .theme-preview-head .cap { font-weight: 700; color: var(--acc-ink); flex: 1; font-family: var(--font-mono); font-size: 12px; }
 .theme-preview-head .chev { color: var(--ink-soft); font-size: 10px; transition: transform .2s ease; }
 .theme-preview.open .theme-preview-head .chev { transform: rotate(180deg); }
-.theme-preview-body { margin-top: 10px; }
-.theme-preview-body img { width: 100%; border-radius: var(--r2); border: 1px solid var(--rule-2); box-shadow: var(--shadow-pop); display: block; }
+.theme-preview-body {
+  margin-top: 10px; max-height: min(70vh, 620px); overflow-y: auto;
+  overscroll-behavior: contain; border-radius: var(--r2);
+}
+.theme-preview-body img {
+  width: 100%;
+  border-radius: var(--r2); border: 1px solid var(--rule-2); box-shadow: var(--shadow-pop); display: block;
+}
 
 /* ========== Actions / result / status ========== */
 .create-bar { margin-top: 14px; }
