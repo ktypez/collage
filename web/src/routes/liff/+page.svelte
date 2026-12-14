@@ -73,10 +73,13 @@
 		}
 	}
 
-	async function onresult({ imageUrl, previewUrl }: { imageUrl: string; previewUrl: string }) {
-		notice = { text: 'กำลังส่งเข้ากลุ่ม LINE...', kind: 'loading' };
+	async function onresult(results: Array<{ imageUrl: string; previewUrl: string }>) {
+		notice = {
+			text: results.length > 1 ? `กำลังส่ง ${results.length} ใบเข้ากลุ่ม LINE...` : 'กำลังส่งเข้ากลุ่ม LINE...',
+			kind: 'loading',
+		};
 		try {
-			await send(imageUrl, previewUrl);
+			for (const r of results) await send(r.imageUrl, r.previewUrl);
 		} catch (err) {
 			const e = err as Error & { needsScope?: boolean; needsReAuth?: boolean };
 			if (e.needsScope || e.needsReAuth) {
@@ -87,7 +90,7 @@
 			}
 			throw err;
 		}
-		notice = { text: 'ส่งสำเร็จแล้ว!', kind: 'success' };
+		notice = { text: results.length > 1 ? `ส่งสำเร็จแล้ว ${results.length} ใบ!` : 'ส่งสำเร็จแล้ว!', kind: 'success' };
 		setTimeout(() => {
 			try {
 				liff?.closeWindow();

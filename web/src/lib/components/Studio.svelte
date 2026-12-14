@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { MAX_FILES } from '#lib/config';
 	import SharedButton from '@mcky/ui/button';
-	import { loadImages, renderCollage, canvasToBlob, makePreview } from '#lib/collage/render';
-	import { defaultPreset, type DayPreset, type ThemeId } from '#lib/collage/themes';
+	import { loadImages, renderCollage, canvasToBlob, makePreview, planSheets } from '#lib/collage/render';
+	import { THEMES, defaultPreset, type DayPreset, type ThemeId } from '#lib/collage/themes';
 	import { quotaLeftText, quotaRemainingText, quotaWaitText, UPLOAD_QUOTA } from '#lib/quota';
 	import FileDrop from './FileDrop.svelte';
 	import PhotoGrid from './PhotoGrid.svelte';
@@ -17,7 +17,8 @@
 
 	interface Props {
 		cta?: string;
-		onresult?: (r: Result) => unknown;
+		/** Called once with every generated sheet (photos may split into several). */
+		onresult?: (r: Result[]) => unknown;
 		upload?: boolean;
 		/** LINE ID token sent with the upload — /api/collage refuses anonymous sends. */
 		getIdToken?: () => string | null;
@@ -33,8 +34,7 @@
 	let preset = $state<DayPreset>(defaultPreset());
 	let busy = $state(false);
 	let status = $state<{ text: string; kind: 'loading' | 'success' | 'error' } | null>(null);
-	let resultUrl = $state<string | null>(null);
-	let imageUrl = $state('');
+	let resultUrls = $state<string[]>([]);
 
 	/** Last quota answer from the server, kept so a reload doesn't lose it. */
 	const QUOTA_NOTE_KEY = 'collage_quota_left';
@@ -202,48 +202,65 @@
 		try {
 			await new Promise((r) => requestAnimationFrame(() => r(null)));
 			const images = await loadImages(files);
-			const canvas = await renderCollage(images, { name: name.trim(), date, preset, theme });
-			const blob = await canvasToBlob(canvas);
-			if (resultUrl) URL.revokeObjectURL(resultUrl);
-			resultUrl = URL.createObjectURL(blob);
-			let previewUrl = resultUrl;
-			imageUrl = resultUrl;
+			// Photos beyond one full sheet become extra sheets: the planner
+			// splits by real sheet height under this theme (cap 3840px tall,
+			// heights balanced), not by photo count alone.
+			const plan = planSheets(images, THEMES[theme], name.trim());
+			const made: Result[] = [];
+			const localUrls: string[] = [];
+			let offset = 0;
+			for (let s = 0; s < plan.length; s++) {
+				status = {
+					text: plan.length > 1 ? `กำลังสร้างภาพ... (ใบที่ ${s + 1}/${plan.length})` : 'กำลังสร้างภาพ...',
+					kind: 'loading',
+				};
+				const canvas = await renderCollage(images.slice(offset, offset + plan[s]), { name: name.trim(), date, preset, theme });
+				offset += plan[s];
+				const blob = await canvasToBlob(canvas);
+				const localUrl = URL.createObjectURL(blob);
+				localUrls.push(localUrl);
+				let imageUrl = localUrl;
+				let previewUrl = localUrl;
 
-			if (upload) {
-				const token = getIdToken?.() ?? null;
-				if (!token) throw new Error('เซสชัน LINE หมดอายุ กรุณาเข้าสู่ระบบใหม่');
+				if (upload) {
+					const token = getIdToken?.() ?? null;
+					if (!token) throw new Error('เซสชัน LINE หมดอายุ กรุณาเข้าสู่ระบบใหม่');
 
-				const fd = new FormData();
-				fd.append('image', blob, 'collage.jpg');
-				fd.append('preview', await canvasToBlob(await makePreview(canvas), 0.92), 'collage-preview.jpg');
-				const res = await fetch('/api/collage', {
-					method: 'POST',
-					body: fd,
-					headers: { authorization: `Bearer ${token}` },
-				});
-				if (res.status === 401) throw new Error('เซสชัน LINE หมดอายุ กรุณาเข้าสู่ระบบใหม่');
-				// the quota is per user, so tell them how long until their next slot
-				if (res.status === 429) {
-					const retryAfter = res.headers.get('retry-after');
-					const seconds = Number(retryAfter);
-					if (Number.isFinite(seconds) && seconds > 0) {
-						saveQuotaBlocked(Date.now() + Math.ceil(seconds) * 1000);
+					const fd = new FormData();
+					fd.append('image', blob, 'collage.jpg');
+					fd.append('preview', await canvasToBlob(await makePreview(canvas), 0.92), 'collage-preview.jpg');
+					const res = await fetch('/api/collage', {
+						method: 'POST',
+						body: fd,
+						headers: { authorization: `Bearer ${token}` },
+					});
+					if (res.status === 401) throw new Error('เซสชัน LINE หมดอายุ กรุณาเข้าสู่ระบบใหม่');
+					// the quota is per user, so tell them how long until their next slot
+					if (res.status === 429) {
+						const retryAfter = res.headers.get('retry-after');
+						const seconds = Number(retryAfter);
+						if (Number.isFinite(seconds) && seconds > 0) {
+							saveQuotaBlocked(Date.now() + Math.ceil(seconds) * 1000);
+						}
+						clearQuotaNote();
+						throw new Error(quotaWaitText(retryAfter));
 					}
-					clearQuotaNote();
-					throw new Error(quotaWaitText(retryAfter));
+					const data = await res.json().catch(() => ({ success: false, error: 'เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง' }));
+					if (!data.success) throw new Error(data.error || 'เกิดข้อผิดพลาด ไม่ทราบสาเหตุ');
+					imageUrl = data.imageUrl;
+					previewUrl = data.previewUrl ?? imageUrl;
+					if (typeof data.remaining === 'number') {
+						left = data.remaining;
+						saveQuotaNote(data.remaining);
+					}
 				}
-				const data = await res.json().catch(() => ({ success: false, error: 'เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง' }));
-				if (!data.success) throw new Error(data.error || 'เกิดข้อผิดพลาด ไม่ทราบสาเหตุ');
-				imageUrl = data.imageUrl;
-				previewUrl = data.previewUrl ?? imageUrl;
-				if (typeof data.remaining === 'number') {
-					left = data.remaining;
-					saveQuotaNote(data.remaining);
-				}
+				made.push({ imageUrl, previewUrl, blob });
 			}
+			for (const u of resultUrls) URL.revokeObjectURL(u);
+			resultUrls = localUrls;
 
 			status = { text: left === null ? 'สำเร็จแล้ว' : quotaLeftText(left), kind: 'success' };
-			await onresult?.({ imageUrl, previewUrl, blob });
+			await onresult?.(made);
 		} catch (err) {
 			status = { text: err instanceof Error ? err.message : String(err), kind: 'error' };
 		} finally {
@@ -253,7 +270,7 @@
 
 	$effect(() => {
 		return () => {
-			if (resultUrl) URL.revokeObjectURL(resultUrl);
+			for (const u of resultUrls) URL.revokeObjectURL(u);
 			for (const u of urls) URL.revokeObjectURL(u);
 		};
 	});

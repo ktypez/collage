@@ -63,6 +63,128 @@ export function cols(n: number): number {
 	return 3;
 }
 
+/** Per-sheet limits for {@link planSheetCounts}. */
+export interface SheetLimits {
+	/** Most photos on one sheet. Default: no count limit — sheets break on height. */
+	maxImages?: number;
+	/** Tallest acceptable sheet, as compose `totalH` at sheet width {@link W}. Default {@link SHEET_MAX_HEIGHT}. */
+	maxHeight?: number;
+}
+
+/** A sheet grows at most this tall (px). Photo count alone cannot judge fullness:
+ *  nine 9:16 portraits stand 3795px tall at W=2160 where nine 16:9 landscapes
+ *  reach only 1695px, so the planner measures height with the real layout.
+ *  The cap itself is a full 9:16 portrait sheet at W (2160 × 16/9 = 3840px,
+ *  near phone-screen proportions): tall enough that nine portraits fit one
+ *  sheet, short enough that twenty portraits still split three ways. */
+export const SHEET_MAX_HEIGHT = 3840;
+
+/**
+ * Shrink floor for sheet planning: partitions that keep every photo at or
+ * above this fraction of its source size beat any that shrink further,
+ * however many sheets that takes — photos may shrink a little to fit, but
+ * they are never crammed tiny just to save a sheet. Above the floor,
+ * sheet count decides first, then the largest minimum scale.
+ */
+export const SHEET_MIN_SCALE = 0.5;
+
+/**
+ * Partition photos (order preserved) into contiguous sheets that stand at
+ * most `maxHeight`px tall under `opts` (and at most `maxImages` photos when
+ * the caller sets one) —
+ * a lone photo may exceed the height cap when nothing can be done about it.
+ * Among valid partitions it first keeps every photo at or above
+ * {@link SHEET_MIN_SCALE} of its source size (starting a new sheet rather
+ * than shrinking photos further to cram them in), then picks the fewest
+ * sheets, then the lowest tallest sheet, so sheets end up similar in
+ * height rather than similar in count: portrait runs get fewer photos per
+ * sheet than landscape runs.
+ *
+ * Returns the photo count of each sheet, in order. Slice heights are cached,
+ * so it costs O(n²) compose calls; n is the upload cap (20).
+ */
+export function planSheetCounts(
+	sizes: Array<{ w: number; h: number }>,
+	opts: ComposeOpts,
+	limits: SheetLimits = {},
+): number[] {
+	const n = sizes.length;
+	if (n === 0) return [];
+	const maxImages = Math.max(1, limits.maxImages ?? Number.POSITIVE_INFINITY);
+	const maxHeight = limits.maxHeight ?? SHEET_MAX_HEIGHT;
+
+	const sliceInfo = new Map<string, { h: number; scale: number }>();
+	const infoOf = (from: number, to: number): { h: number; scale: number } => {
+		const key = `${from}:${to}`;
+		let info = sliceInfo.get(key);
+		if (!info) {
+			const slice = sizes.slice(from, to);
+			const L = compose(slice, opts);
+			let scale = 1;
+			L.placements.forEach((p, idx) => {
+				const s = slice[idx];
+				if (s && s.w > 0) scale = Math.min(scale, p.iw / s.w);
+				if (s && s.h > 0) scale = Math.min(scale, p.ih / s.h);
+			});
+			info = { h: L.totalH, scale };
+			sliceInfo.set(key, info);
+		}
+		return info;
+	};
+
+	interface Best {
+		sheets: number;
+		maxH: number;
+		sumSq: number;
+		/** squared group sizes, only a tie-break (fixed-aspect sheets can tie on height) */
+		sumSqN: number;
+		/** smallest displayed/source ratio across the partition's sheets */
+		minScale: number;
+		prev: number;
+	}
+	const better = (a: Best, b: Best): boolean => {
+		const passA = a.minScale >= SHEET_MIN_SCALE;
+		const passB = b.minScale >= SHEET_MIN_SCALE;
+		if (passA !== passB) return passA;
+		if (a.sheets !== b.sheets) return a.sheets < b.sheets;
+		if (Math.abs(a.minScale - b.minScale) > 1e-9) return a.minScale > b.minScale;
+		return a.maxH !== b.maxH
+			? a.maxH < b.maxH
+			: a.sumSqN !== b.sumSqN
+				? a.sumSqN < b.sumSqN
+				: a.sumSq < b.sumSq;
+	};
+
+	const dp: Array<Best | null> = Array.from({ length: n + 1 }, () => null);
+	dp[0] = { sheets: 0, maxH: 0, sumSq: 0, sumSqN: 0, minScale: 1, prev: -1 };
+	for (let i = 1; i <= n; i++) {
+		for (let j = Math.max(0, i - maxImages); j < i; j++) {
+			const prefix = dp[j];
+			if (!prefix) continue;
+			const info = infoOf(j, i);
+			const h = info.h;
+			if (i - j > 1 && h > maxHeight) continue;
+			const cand: Best = {
+				sheets: prefix.sheets + 1,
+				maxH: Math.max(prefix.maxH, h),
+				sumSq: prefix.sumSq + h * h,
+				sumSqN: prefix.sumSqN + (i - j) * (i - j),
+				minScale: Math.min(prefix.minScale, info.scale),
+				prev: j,
+			};
+			if (!dp[i] || better(cand, dp[i] as Best)) dp[i] = cand;
+		}
+	}
+
+	const counts: number[] = [];
+	for (let i = n; i > 0; ) {
+		const b = dp[i] as Best;
+		counts.push(i - b.prev);
+		i = b.prev;
+	}
+	return counts.reverse();
+}
+
 export interface LayoutResult {
 	cardW: number;
 	iw: number;
@@ -97,6 +219,18 @@ export interface ComposeOpts {
 	padBottom?: number;
 	/** Height reserved under every photo for a caption band. */
 	captionH?: number;
+	/**
+	 * Mosaic columns: partition the photos into columns of differing widths
+	 * (each photo keeps its own aspect — no cropping, no distortion), solve
+	 * the column widths so every column stands the same height and the
+	 * widths sum to the content width exactly. A photo is never drawn
+	 * larger than its source pixels (`sizes` are treated as the source
+	 * bitmap); a column that cannot reach full width without upscaling its
+	 * smallest photo stays narrower. The renderer turns this on for every
+	 * theme; direct `compose()` callers keep the equal-column masonry grid
+	 * unless they ask for it.
+	 */
+	fill?: boolean;
 }
 
 /**
@@ -141,25 +275,174 @@ export function compose(sizes: Array<{ w: number; h: number }>, opts: ComposeOpt
 		contentTop = leadIh + topPad + botPad + captionH + gutter;
 	}
 
-	const colHeights = new Array(c).fill(contentTop);
+	let outCardW = cardW;
+	let outIw = iw;
+	let contentH: number;
 
-	for (let i = 0; i < count; i++) {
-		if (lead && i === 0) continue;
-		const s = sizes[i];
-		const w = s.w > 0 ? s.w : iw;
-		const h = s.h > 0 ? s.h : iw;
-		const ih = opts.aspect
-			? Math.round(iw / opts.aspect)
-			: Math.round((iw * h) / w) || iw;
-		const ch = ih + topPad + botPad + captionH;
-		const colIdx = colHeights.indexOf(Math.min(...colHeights));
-		const x = left + PS + colIdx * (cardW + gutter);
-		const y = colHeights[colIdx];
-		placements.push({ colIdx, x, y, ch, iw, ih, captionH });
-		colHeights[colIdx] += ch + gutter;
+	if (opts.fill) {
+		// Mosaic columns: split the grid photos into columns (contiguous runs)
+		// of differing widths. Every photo keeps its natural aspect — no
+		// cropping, no distortion, shrink only. Given a column partition, the
+		// common column height H follows from the width sum: column c with
+		// aspect-sum A_c = Σ(1/a_i) has image width (H − const_c)/A_c, where
+		// const_c is its vertical padding+gutters, so Σ widths = usable
+		// solves H exactly and every column stands H tall, edge to edge.
+		// Partitions compete on one weighted score: upscale overflow and
+		// shrink (1 − smallest displayed/source ratio) cost dearly, height
+		// distance from the sheet budget costs half, column-count distance
+		// from the intended count costs a flat 200 per column.
+		const gridIdx: number[] = [];
+		for (let i = lead ? 1 : 0; i < count; i++) gridIdx.push(i);
+		const m = gridIdx.length;
+		if (m > 0) {
+			const aspectOf = (idx: number): number => {
+				const s = sizes[idx];
+				return s.w > 0 && s.h > 0 ? s.w / s.h : 1;
+			};
+			const srcWOf = (idx: number): number => (sizes[idx].w > 0 ? sizes[idx].w : Number.POSITIVE_INFINITY);
+			const aspects = gridIdx.map(aspectOf);
+			const invPrefix = [0];
+			for (let t = 0; t < m; t++) invPrefix.push(invPrefix[t] + 1 / aspects[t]);
+			const vPad = topPad + botPad + captionH;
+			const dateBaseY = Math.round(opts.headerH * ((opts.hasBoth ?? true) ? 0.78 : 0.55));
+			const contentBudget = Math.max(200, SHEET_MAX_HEIGHT - (dateBaseY + 44) - PB);
+			const targetH = Math.max(200, contentBudget - contentTop);
+
+			interface Cand {
+				/** smallest displayed/source ratio after per-column capping */
+				minScale: number;
+				/** total solved width beyond source pixels (columns that will be capped) */
+				overflow: number;
+				hDiff: number;
+				colsDiff: number;
+				ranges: Array<[number, number]>;
+				iwCols: number[];
+			}
+			let best: Cand | null = null;
+			let bestScore = Infinity;
+			const evaluate = (ranges: Array<[number, number]>) => {
+				const cols = ranges.length;
+				let sumInvA = 0;
+				let rhs = usable - (cols - 1) * gutter - cols * topPad * 2;
+				for (const [from, to] of ranges) {
+					const A = invPrefix[to] - invPrefix[from];
+					const k = to - from;
+					sumInvA += 1 / A;
+					rhs += (k * vPad + (k - 1) * gutter) / A;
+				}
+				const H = rhs / sumInvA;
+				if (!(H > 0)) return;
+				let overflow = 0;
+				let minScale = 1;
+				const iwCols: number[] = [];
+				for (const [from, to] of ranges) {
+					const A = invPrefix[to] - invPrefix[from];
+					const k = to - from;
+					const iw = (H - (k * vPad + (k - 1) * gutter)) / A;
+					if (!(iw > 0)) return;
+					iwCols.push(iw);
+					let capped = iw;
+					for (let t = from; t < to; t++) {
+						const srcW = srcWOf(gridIdx[t]);
+						overflow += Math.max(0, iw - srcW);
+						if (srcW < capped) capped = srcW;
+					}
+					for (let t = from; t < to; t++) {
+						const srcW = srcWOf(gridIdx[t]);
+						if (Number.isFinite(srcW) && srcW > 0) minScale = Math.min(minScale, capped / srcW);
+					}
+				}
+				const cand: Cand = {
+					minScale,
+					overflow,
+					hDiff: Math.abs(H - targetH),
+					colsDiff: Math.abs(cols - c),
+					ranges: [...ranges],
+					iwCols,
+				};
+				// One weighted score: overflow (width the source cannot supply)
+				// and shrink both cost dearly, overshooting the height budget
+				// costs 10× undershooting it (the sheet planner splits on
+				// height, so over-budget partitions should only win when
+				// nothing fits), and column-count distance costs 200/column.
+				const hTerm = H > targetH ? (H - targetH) * 5 : (targetH - H) * 0.5;
+				const score = overflow * 2 + (1 - minScale) * 4000 + hTerm + 200 * cand.colsDiff;
+				if (!best || score < bestScore) {
+					best = cand;
+					bestScore = score;
+				}
+			};
+			const gen = (start: number, colsLeft: number, ranges: Array<[number, number]>) => {
+				if (start === m) {
+					if (ranges.length) evaluate(ranges);
+					return;
+				}
+				if (colsLeft === 0) return;
+				for (let k = 1; start + k <= m; k++) {
+					if (colsLeft === 1 && start + k < m) continue;
+					ranges.push([start, start + k]);
+					gen(start + k, colsLeft - 1, ranges);
+					ranges.pop();
+				}
+			};
+			gen(0, 4, []);
+
+			// Place the winning partition. A column whose solved width would
+			// upscale its smallest photo is capped at that photo's pixels and
+			// simply ends shorter (no drawing larger than the source, ever).
+			const chosen: Cand = best ?? {
+				minScale: 0,
+				overflow: Infinity,
+				hDiff: Infinity,
+				colsDiff: Infinity,
+				ranges: [[0, m]],
+				iwCols: [usable - topPad * 2],
+			};
+			let x = left + PS;
+			let maxBottom = placements.length ? Math.max(...placements.map((p) => p.y + p.ch)) : 0;
+			chosen.ranges.forEach(([from, to], colNo) => {
+				let iwCol = chosen.iwCols[colNo];
+				for (let t = from; t < to; t++) iwCol = Math.min(iwCol, srcWOf(gridIdx[t]));
+				if (!(iwCol > 0)) iwCol = Math.max(1, iwCol);
+				const cw = Math.round(iwCol) + topPad * 2;
+				let y = contentTop;
+				for (let t = from; t < to; t++) {
+					const ih = Math.max(1, Math.round(iwCol / aspects[t]));
+					const iw = Math.max(1, Math.round(iwCol));
+					const ch = ih + topPad + botPad + captionH;
+					placements.push({ colIdx: colNo, x, y, ch, iw, ih, cw, captionH });
+					y += ch + gutter;
+					if (y - gutter > maxBottom) maxBottom = y - gutter;
+				}
+				x += cw + gutter;
+			});
+			contentH = maxBottom;
+			outCardW = placements.reduce((mx, p) => Math.max(mx, p.cw ?? 0), 0);
+			outIw = placements.reduce((mx, p) => Math.max(mx, p.iw), 0);
+		} else {
+			contentH = placements.length ? Math.max(...placements.map((p) => p.y + p.ch)) : 0;
+		}
+	} else {
+		const colHeights = new Array(c).fill(contentTop);
+
+		for (let i = 0; i < count; i++) {
+			if (lead && i === 0) continue;
+			const s = sizes[i];
+			const w = s.w > 0 ? s.w : iw;
+			const h = s.h > 0 ? s.h : iw;
+			const ih = opts.aspect
+				? Math.round(iw / opts.aspect)
+				: Math.round((iw * h) / w) || iw;
+			const ch = ih + topPad + botPad + captionH;
+			const colIdx = colHeights.indexOf(Math.min(...colHeights));
+			const x = left + PS + colIdx * (cardW + gutter);
+			const y = colHeights[colIdx];
+			placements.push({ colIdx, x, y, ch, iw, ih, captionH });
+			colHeights[colIdx] += ch + gutter;
+		}
+
+		contentH = Math.max(...colHeights) - gutter;
 	}
-
-	const contentH = Math.max(...colHeights) - gutter;
 
 	// themed: content starts exactly 44px below the date baseline (mirrors the
 	// date y-position formula in the sharp renderer's renderBackdrop)
@@ -167,7 +450,7 @@ export function compose(sizes: Array<{ w: number; h: number }>, opts: ComposeOpt
 	const contentY = dateBaseY + 44;
 	const totalH = contentY + contentH + PB;
 
-	return { cardW, iw, placements, contentH, totalH, contentY, left };
+	return { cardW: outCardW, iw: outIw, placements, contentH, totalH, contentY, left };
 }
 
 /**
