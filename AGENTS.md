@@ -34,8 +34,8 @@ CORS และไม่มี service ที่ต้องคอยให้ต
 
 | ไฟล์ | หน้าที่ |
 |---|---|
-| `web/src/lib/collage/themes.ts` | manifest ของธีมทั้ง 12 + สีประจำวัน + label/sub ของ UI |
-| `web/src/lib/collage/layout.ts` | คณิตเลย์อเรย์ masonry (ค่าคงที่เดิมจาก `backend/collage.js`) |
+| `web/src/lib/collage/themes.ts` | manifest ของธีมทั้ง 15 + สีประจำวัน + label/sub ของ UI |
+| `web/src/lib/collage/layout.ts` | คณิตเลย์เอาต์ `compose()` (cols/aspect/lead/width/caption) + `masonry()` wrapper ที่คงค่าเดิม |
 | `web/src/lib/collage/render.ts` | canvas renderer ตัวเดียวที่ใช้กับทุกธีม (backdrop → photos → foreground) |
 | `web/src/lib/server/r2.ts` | R2 ผ่าน S3 API ด้วย `aws4fetch` (ไม่ใช้ AWS SDK) |
 | `web/src/lib/components/Studio.svelte` | state กลาง + ปุ่มสร้าง |
@@ -50,10 +50,20 @@ CORS และไม่มี service ที่ต้องคอยให้ต
 | `web/static/previews/` | รูปตัวอย่าง output ต่อธีม (`pv-<id>.jpg`) + `og.jpg` |
 | `web/static/textures/` | พื้นหลัง pixel-art แบบ dither (`dither-day.png` / `dither-night.png`, 384×214) — ใช้ทั้งหน้าเว็บ (body backdrop ตาม light/dark) และธีม `fieldguide` |
 
-ธีมทั้ง 12: `7days`, `claude`, `lumen`, `post`, `studio`, `fieldguide`, `mochi`,
-`nightshift`, `glitch`, `anime`, `tape`, `press`
+ธีมทั้ง 15: `7days`, `claude`, `lumen`, `post`, `fieldguide`, `mochi`,
+`nightshift`, `glitch`, `anime`, `tape`, `press`, `film`, `stickers`, `receipt`, `chat`
 (ธีม `cinema`/`velvet`/`polar` ถูกถอดออก — แทนด้วยชุด editorial "field guide"
-ที่ยืมภาษาดีไซน์จากโปรเจกต์ `data-ledger`; ธีม `min`/`noc`/`rack` เป็นของรุ่นเก่า ไม่มีแล้ว)
+ที่ยืมภาษาดีไซน์จากโปรเจกต์ `data-ledger`; ธีม `min`/`noc`/`rack` เป็นของรุ่นเก่า ไม่มีแล้ว
+และ `studio` ถูกยุบรวมเข้า `nightshift` (เงียบ) กับ `glitch` (เสียงดัง) แล้ว)
+
+ธีมไม่ได้ต่างกันแค่สีอีกต่อไป — `canvas.composition` (`cols`, `aspect`, `gutter`, `width`,
+`lead`, `leadAspect`) เปลี่ยนจังหวะของหน้ากระดาษ และ `canvas.pattern` / `canvas.paper` /
+`canvas.sprockets` / `canvas.footer` / `cell.caption` / `cell.tape` / `cell.stickers` /
+`cell.tail` / `cell.tilt` เพิ่ม element ที่วาดจริงใน `render.ts` — `film` คือฟิล์ม 35mm
+สองเส้นวางข้างกัน (`cols: 2` + `aspect: 1.5` + sprocket สี่แถว + เลขเฟรม `12A`
+เริ่มนับใหม่ทุกเส้น + footer "DO NOT X-RAY") ส่วนสามตัวท้ายเป็นธีม "กวนๆ" เต็มรูปแบบ: `stickers` (polaroid เอียง +
+เทป + สติกเกอร์ vector), `receipt` (กระดาษความร้อนแคบ + ขอบ dashed + barcode),
+`chat` (บับเบิลแชทมีหาง + สลับเขียว/ขาว + read receipt)
 
 ## คำสั่ง
 
@@ -63,7 +73,8 @@ bun install
 bun run dev        # http://localhost:5173
 bun run check      # svelte-check + tsc
 bun run build
-npm test           # node --test test/*.test.mjs — เลย์เอร์ + manifest (ไม่ต้องมี browser)
+npm test           # tsx --test test/*.test.mjs — เลย์เอาต์ + manifest (ไม่ต้องมี browser)
+npm run previews   # re-render static/previews/pv-<id>.jpg ทุกธีมผ่าน Chromium
 ```
 
 ต้องใช้ Bun (`bun` อยู่ที่ `~/.bun/bin`)
@@ -160,24 +171,38 @@ node scripts/richmenu.mjs --delete richmenu-xxx
 - ชื่อไฟล์เป็น `collage-<uuid>.jpg` (`crypto.randomUUID()`) — เดิมใช้ `Date.now()`
   ทั้งเดาง่ายและสองคนกดพร้อมกันในมิลลิวินาทีเดียวเขียนทับกัน; **prefix `collage-`
   ต้องคงไว้** ไม่งั้น /api/cleanup จะไม่เห็นไฟล์
-- รูปตัวอย่างใน `web/static/previews/` **re-render ใหม่แล้ว** (commit `0c67028`) — สร้างจาก
- แอปจริงด้วยรูป Unsplash 6 ใบ (seed `team-a`..`team-f`, picsum.photos) ย่อเหลือ 1400px
- q84 (~210KB/ไฟล์) ใช้แค่ใน theme picker จึงไม่ต้องเต็ม 2160px
- รันซ้ำได้ด้วย `node scripts/make-previews.mjs` (เปิด Vite เอง + ยิง Chromium headless
- ให้เรนเดอร์ผ่าน `renderCollage()` ตัวจริงแล้วโพสต์ JPEG กลับมาเขียนไฟล์) — อย่าเรนเดอร์
- เองด้วยเครื่องมืออื่น เพราะฟอนต์ไทยต้องให้เบราว์เซอร์ shape เอง
+- รูปตัวอย่างใน `web/static/previews/` สร้างจาก**แอปจริง**ด้วยรูป picsum 6 ใบ
+  (seed `team-a`..`team-f`) ชุดเดียวกันทุกธีม, ชื่อ `ทีมของเรา`, วันที่ `2026-12-06`,
+  preset `sat` ย่อเหลือ 1400px q84 (220–510KB/ไฟล์) ใช้แค่ใน theme picker จึงไม่ต้องเต็ม
+  2160px — ใช้ชุดรูป/ชื่อ/วันที่ชุดเดียวกันเสมอเพื่อให้เทียบธีมกันได้จริง (ก่อนหน้านี้
+  `pv-7days.jpg` เป็น mock ที่ทำมือ ทำให้ดูดีกว่าความจริงและขนาดไม่ตรงกับธีมอื่น)
+  รันซ้ำด้วย `npm run previews` (`node scripts/make-previews.mjs` — เปิด Vite เอง + ยิง
+  Chromium headless ให้เรนเดอร์ผ่าน `renderCollage()` ตัวจริงแล้วโพสต์ JPEG กลับมาเขียนไฟล์)
+  — อย่าเรนเดอร์เองด้วยเครื่องมืออื่น เพราะฟอนต์ไทยต้องให้เบราว์เซอร์ shape เอง
 - ธีมที่มีฟิลด์ `canvas.backdrop` (`{ src, opacity, position, fade }`) จะวาดพื้นหลัง
   pixel-art แบบ **nearest-neighbour** (`ctx.imageSmoothingEnabled = false`) ให้เต็ม sheet
   แบบ cover แล้วจางลงหากระดาษด้วย gradient (บน → ล่าง) ก่อนวาดหัวเรื่อง — `fieldguide`
   ใช้ `dither-day.png` (คัดลอกจากโปรเจกต์ `data-ledger`, opacity 0.45) รูปถูก
   decode ครั้งเดียวต่อ path (`loadBackdrop` ใน `render.ts`)
+- ธาตุที่วาดจริงนอกจากรูป: `canvas.pattern` (dots/grid/lines/checker/halftone, วาดใต้รูป),
+  `canvas.paper` (แถบกระดาษแคบกลาง sheet + ขอบล่าง zigzag สำหรับใบเสร็จ),
+  `canvas.sprockets` (รูสเตอร์สองข้างของแถบ — ฟิล์ม 35mm),
+  `canvas.footer` (แถบพิมพ์ท้าย sheet: barcode / colophon / read receipt),
+  `cell.caption` (แถบ caption ใต้รูปแทน chip ลอย), `cell.borderStyle` (solid/dashed/dotted),
+  `cell.tilt` (เอียงการ์ดแบบ deterministic จาก index — `tiltFor()` ไม่ใช้ random),
+  `cell.tape`, `cell.stickers` (วาด doodle vector ไม่ใช้ asset รูป), `cell.tail` (หางบับเบิลแชท),
+  `cell.labelPerColumn` (เลขเฟรมเริ่มนับ 01 ใหม่ทุกคอลัมน์ — ฟิล์มสองเส้น)
+  ทุกอย่างอยู่ในเฟรมของการ์ดผ่าน `withCard()` จึงเอียง/ขยับไปพร้อมรูป
 - หน้าเว็บทั้งหน้าถูก reskin เป็น **"Field Guide"** แล้ว (ทั้ง light และ dark) — `web/src/app.css`
   override token ของ mcky-ui (palette + `--font-serif` + ปุ่ม tactile pill) โดยยัง import
   `@mcky/ui/core.css` ไว้ใช้แค่โครงสร้าง (radii/density/component class); `app.html` ตั้ง
   `data-palette="fieldguide"` แล้ว `body::before` วาด dither backdrop ตาม `prefers-color-scheme`
   (`dither-day`/`dither-night`) — หัวเรื่อง (`brand-name`, `studio-title`, `result-title`)
   เป็น serif (Source Serif 4 / Noto Serif Thai)
-- `web/src/lib/collage/layout.ts` ต้องคงค่าคงที่เดิมไว้ ไม่งั้นผลลัพธ์จะต่างจากเวอร์ชันก่อน
+- `web/src/lib/collage/layout.ts` ต้องคงค่าคงที่เดิมไว้ ไม่งั้นผลลัพธ์จะต่างจากเวอร์ชันก่อน —
+  `masonry()` คือ `compose()` ที่ไม่ส่ง option เลย และมี test บังคับว่า geometry ต้องเท่ากันเป๊ะ
+  (`compose with no options keeps the old masonry geometry`) เพิ่ม option ใหม่ได้ แต่ห้าม
+  เปลี่ยนค่า default ของ `cols`/`G`/`CP`/`IR`/`PS`/`SB`
 - `web/src/lib/server/` คือโฟลเดอร์ที่ SvelteKit บล็อกไม่ให้เข้า client bundle — อย่าย้าย
   `r2.ts` ออกไปข้างบน ไม่งั้น secret จะหลุด
 - ต้อง `await document.fonts.load()` ก่อนวาดทุกครั้ง (`ensureFonts()` ใน `render.ts`)
