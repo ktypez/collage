@@ -932,7 +932,7 @@ function composeOptsFor(manifest: ThemeManifest, name?: string): ComposeOpts {
 
 /**
  * Sizes fed to `compose`. Masonry measures the original dimensions (the
- * geometry ratios are unchanged either way), but justified fill must never
+ * geometry ratios are unchanged either way), but mosaic fill must never
  * display a photo larger than its decoded bitmap — so in fill mode the
  * sizes are the bitmap's own, which caps every placement at source pixels.
  */

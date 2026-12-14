@@ -36,8 +36,8 @@ test('planSheetCounts judges fullness by sheet height, not photo count', () => {
 	const rep = (w, h, n) => Array.from({ length: n }, () => ({ w, h }));
 	// nine wide landscapes stand only ~1695px tall: one sheet holds them all
 	assert.deepEqual(planSheetCounts(rep(1920, 1080, 9), opts), [9]);
-	// no count cap anymore: twelve landscapes still fit one sheet by height
-	assert.deepEqual(planSheetCounts(rep(1920, 1080, 12), opts), [12]);
+	// no count cap anymore: twelve landscapes mosaic-split by height into two sheets
+	assert.deepEqual(planSheetCounts(rep(1920, 1080, 12), opts), [6, 6]);
 	// nine tall portraits stand ~3795px: under the 3840px (9:16) cap they
 	// still fit a single sheet, and only a longer portrait run splits
 	assert.deepEqual(planSheetCounts(rep(1080, 1920, 9), opts), [9]);
@@ -52,28 +52,34 @@ test('planSheetCounts judges fullness by sheet height, not photo count', () => {
 	}
 	// fixed-aspect composition: height depends only on count, 10 fits one sheet
 	assert.deepEqual(planSheetCounts(rep(1080, 1920, 10), { ...opts, aspect: 4 / 5 }), [10]);
-	// an explicit count limit still works when a caller asks for one:
-	// fewest sheets, then lowest tallest sheet (4+8 at 761/1087px beats 6+6 at 1275px)
-	assert.deepEqual(planSheetCounts(rep(1920, 1080, 12), opts, { maxImages: 9 }), [4, 8]);
+	// an explicit count limit still works when a caller asks for one
+	assert.deepEqual(planSheetCounts(rep(1920, 1080, 12), opts, { maxImages: 9 }), [6, 6]);
 	assert.deepEqual(planSheetCounts([], opts), []);
 });
 
-test('justified rows fill the content width and never upscale a photo', () => {
+test('mosaic columns fill the width exactly and never upscale a photo', () => {
 	const opts = { headerH: HEADER_H, cols: 3, fill: true };
-	const sizes = Array.from({ length: 9 }, () => ({ w: 1080, h: 1920 }));
+	// the motivating layout: one tall photo beside two stacked landscapes,
+	// each keeping its own aspect, columns standing the same height
+	const sizes = [
+		{ w: 1080, h: 1920 },
+		{ w: 1920, h: 1080 },
+		{ w: 1920, h: 1080 },
+	];
 	const L = compose(sizes, opts);
-	// group placements by row (same y): each row's right edge hits the content edge (PS + usable = 96 + 1968)
-	const rows = new Map();
-	for (const p of L.placements) {
-		assert.ok(p.iw <= 1080 && p.ih <= 1920, 'displayed photo never exceeds source pixels');
-		if (!rows.has(p.y)) rows.set(p.y, []);
-		rows.get(p.y).push(p);
-	}
-	for (const row of rows.values()) {
-		const last = row[row.length - 1];
-		assert.equal(last.x + (last.cw ?? 0), 2064, 'row fills the content width exactly');
-	}
-	// a tiny photo is drawn at its own size, never blown up to fill the row
+	assert.equal(L.placements.length, 3);
+	const [tall, land1, land2] = L.placements;
+	assert.equal(tall.x, 96);
+	assert.equal(land1.x, tall.x + (tall.cw ?? 0) + 48, 'landscapes start in the next column');
+	assert.equal(land2.x, land1.x, 'landscapes stack in one column');
+	assert.equal(land2.y, land1.y + land1.ch + 48, 'second landscape sits under the first');
+	assert.equal(tall.y + tall.ch, land2.y + land2.ch, 'both columns stand the same height');
+	assert.equal(land1.x + (land1.cw ?? 0), 2064, 'right edge hits the content edge (96 + 1968)');
+	L.placements.forEach((p, i) => {
+		assert.ok(p.iw <= sizes[i].w && p.ih <= sizes[i].h, `photo ${i} never upscaled past its source`);
+		assert.ok(Math.abs(p.iw / p.ih - sizes[i].w / sizes[i].h) < 0.01, `photo ${i} keeps its aspect (no crop, no stretch)`);
+	});
+	// a tiny photo is drawn at its own size, never blown up to fill the sheet
 	const tiny = compose([{ w: 300, h: 200 }], opts);
 	assert.ok(tiny.placements[0].iw <= 300 && tiny.placements[0].ih <= 200, 'tiny photo keeps its pixels');
 

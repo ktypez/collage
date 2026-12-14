@@ -192,12 +192,15 @@ export interface ComposeOpts {
 	/** Height reserved under every photo for a caption band. */
 	captionH?: number;
 	/**
-	 * Justified rows: partition the photos into rows, scale each row to fill
-	 * the content width exactly, and never display a photo larger than its
-	 * source pixels (`sizes` are treated as the source bitmap). Rows that
-	 * cannot fill the width without upscaling stay narrower. The renderer
-	 * turns this on for every theme; direct `compose()` callers keep the
-	 * equal-column masonry grid unless they ask for it.
+	 * Mosaic columns: partition the photos into columns of differing widths
+	 * (each photo keeps its own aspect — no cropping, no distortion), solve
+	 * the column widths so every column stands the same height and the
+	 * widths sum to the content width exactly. A photo is never drawn
+	 * larger than its source pixels (`sizes` are treated as the source
+	 * bitmap); a column that cannot reach full width without upscaling its
+	 * smallest photo stays narrower. The renderer turns this on for every
+	 * theme; direct `compose()` callers keep the equal-column masonry grid
+	 * unless they ask for it.
 	 */
 	fill?: boolean;
 }
@@ -249,93 +252,107 @@ export function compose(sizes: Array<{ w: number; h: number }>, opts: ComposeOpt
 	let contentH: number;
 
 	if (opts.fill) {
-		// Justified rows: partition the grid photos into rows (DP closest to a
-		// target row height derived from the slice's average aspect and the
-		// intended photos-per-row), then scale each row to the exact content
-		// width. A photo is never drawn larger than its source pixels: when
-		// filling the width would upscale the smallest photo in a row, the
-		// row stays narrower instead of letting the image break up.
+		// Mosaic columns: split the grid photos into columns (contiguous runs)
+		// of differing widths. Every photo keeps its natural aspect — no
+		// cropping, no distortion, shrink only. Given a column partition, the
+		// common column height H follows from the width sum: column c with
+		// aspect-sum A_c = Σ(1/a_i) has image width (H − const_c)/A_c, where
+		// const_c is its vertical padding+gutters, so Σ widths = usable
+		// solves H exactly and every column stands H tall, edge to edge.
+		// Partitions are scored by upscale overflow (must stay zero), |H −
+		// target| (target = the sheet-height budget), and distance from the
+		// intended column count.
 		const gridIdx: number[] = [];
 		for (let i = lead ? 1 : 0; i < count; i++) gridIdx.push(i);
-		const aspectOf = (idx: number): number => {
-			if (opts.aspect) return opts.aspect;
-			const s = sizes[idx];
-			return s.w > 0 && s.h > 0 ? s.w / s.h : 1;
-		};
-		const limitOf = (idx: number): number => {
-			const s = sizes[idx];
-			if (!(s.w > 0) || !(s.h > 0)) return Number.POSITIVE_INFINITY;
-			return Math.min(s.h, s.w / aspectOf(idx));
-		};
-		const aspects = gridIdx.map(aspectOf);
-		const limits = gridIdx.map(limitOf);
-		const avgAspect = aspects.length ? aspects.reduce((a, b) => a + b, 0) / aspects.length : 1;
-		const targetH = Math.max(1, (usable - c * topPad * 2 - (c - 1) * gutter) / (c * avgAspect));
-
-		const rowInfo = (from: number, to: number) => {
-			const k = to - from;
-			const avail = usable - k * topPad * 2 - (k - 1) * gutter;
-			let sumA = 0;
-			let minLimit = Number.POSITIVE_INFINITY;
-			for (let t = from; t < to; t++) {
-				sumA += aspects[t];
-				if (limits[t] < minLimit) minLimit = limits[t];
-			}
-			const imgH = Math.min(avail / sumA, minLimit);
-			return { imgH, avail, sumA, unfilled: Math.max(0, avail - sumA * imgH) };
-		};
-
 		const m = gridIdx.length;
-		interface RowBest {
-			cost: number;
-			rows: number;
-			prev: number;
-		}
-		const rdp: Array<RowBest | null> = Array.from({ length: m + 1 }, () => null);
-		rdp[0] = { cost: 0, rows: 0, prev: -1 };
-		for (let i = 1; i <= m; i++) {
-			for (let j = 0; j < i; j++) {
-				const prefix = rdp[j];
-				if (!prefix) continue;
-				const info = rowInfo(j, i);
-				if (!(info.avail > 0) || !(info.imgH > 0)) continue;
-				const cand: RowBest = {
-					cost: prefix.cost + (info.imgH - targetH) ** 2 + info.unfilled ** 2,
-					rows: prefix.rows + 1,
-					prev: j,
-				};
-				const cur = rdp[i];
-				if (!cur || cand.cost < cur.cost || (cand.cost === cur.cost && cand.rows < cur.rows)) rdp[i] = cand;
-			}
-		}
-		const ranges: Array<[number, number]> = [];
-		for (let i = m; i > 0; ) {
-			const b = rdp[i] as RowBest;
-			ranges.push([b.prev, i]);
-			i = b.prev;
-		}
-		ranges.reverse();
+		if (m > 0) {
+			const aspectOf = (idx: number): number => {
+				const s = sizes[idx];
+				return s.w > 0 && s.h > 0 ? s.w / s.h : 1;
+			};
+			const srcWOf = (idx: number): number => (sizes[idx].w > 0 ? sizes[idx].w : Number.POSITIVE_INFINITY);
+			const aspects = gridIdx.map(aspectOf);
+			const invPrefix = [0];
+			for (let t = 0; t < m; t++) invPrefix.push(invPrefix[t] + 1 / aspects[t]);
+			const vPad = topPad + botPad + captionH;
+			const dateBaseY = Math.round(opts.headerH * ((opts.hasBoth ?? true) ? 0.78 : 0.55));
+			const contentBudget = Math.max(200, SHEET_MAX_HEIGHT - (dateBaseY + 44) - PB);
+			const targetH = Math.max(200, contentBudget - contentTop);
 
-		let y = contentTop;
-		for (const [from, to] of ranges) {
-			const info = rowInfo(from, to);
-			const ih = Math.max(1, Math.round(info.imgH));
-			const targetSum = Math.round(info.sumA * info.imgH);
-			let x = left + PS;
-			let used = 0;
-			for (let t = from; t < to; t++) {
-				const wIw = t === to - 1 ? Math.max(1, targetSum - used) : Math.max(1, Math.round(info.imgH * aspects[t]));
-				used += wIw;
-				const cw = wIw + topPad * 2;
-				const ch = ih + topPad + botPad + captionH;
-				placements.push({ colIdx: t - from, x, y, ch, iw: wIw, ih, cw, captionH });
-				x += cw + gutter;
+			interface Cand {
+				score: number;
+				ranges: Array<[number, number]>;
+				iwCols: number[];
 			}
-			y += ih + topPad + botPad + captionH + gutter;
+			let best: Cand | null = null;
+			const evaluate = (ranges: Array<[number, number]>) => {
+				const cols = ranges.length;
+				let sumInvA = 0;
+				let rhs = usable - (cols - 1) * gutter - cols * topPad * 2;
+				for (const [from, to] of ranges) {
+					const A = invPrefix[to] - invPrefix[from];
+					const k = to - from;
+					sumInvA += 1 / A;
+					rhs += (k * vPad + (k - 1) * gutter) / A;
+				}
+				const H = rhs / sumInvA;
+				if (!(H > 0)) return;
+				let overflow = 0;
+				const iwCols: number[] = [];
+				for (const [from, to] of ranges) {
+					const A = invPrefix[to] - invPrefix[from];
+					const k = to - from;
+					const iw = (H - (k * vPad + (k - 1) * gutter)) / A;
+					if (!(iw > 0)) return;
+					iwCols.push(iw);
+					for (let t = from; t < to; t++) overflow += Math.max(0, iw - srcWOf(gridIdx[t]));
+				}
+				const score = overflow * 10 + Math.abs(H - targetH) + 200 * Math.abs(cols - c);
+				if (!best || score < best.score) best = { score, ranges: [...ranges], iwCols };
+			};
+			const gen = (start: number, colsLeft: number, ranges: Array<[number, number]>) => {
+				if (start === m) {
+					if (ranges.length) evaluate(ranges);
+					return;
+				}
+				if (colsLeft === 0) return;
+				for (let k = 1; start + k <= m; k++) {
+					if (colsLeft === 1 && start + k < m) continue;
+					ranges.push([start, start + k]);
+					gen(start + k, colsLeft - 1, ranges);
+					ranges.pop();
+				}
+			};
+			gen(0, 4, []);
+
+			// Place the winning partition. A column whose solved width would
+			// upscale its smallest photo is capped at that photo's pixels and
+			// simply ends shorter (no drawing larger than the source, ever).
+			const chosen: Cand = best ?? { score: Infinity, ranges: [[0, m]], iwCols: [usable - topPad * 2] };
+			let x = left + PS;
+			let maxBottom = placements.length ? Math.max(...placements.map((p) => p.y + p.ch)) : 0;
+			chosen.ranges.forEach(([from, to], colNo) => {
+				let iwCol = chosen.iwCols[colNo];
+				for (let t = from; t < to; t++) iwCol = Math.min(iwCol, srcWOf(gridIdx[t]));
+				if (!(iwCol > 0)) iwCol = Math.max(1, iwCol);
+				const cw = Math.round(iwCol) + topPad * 2;
+				let y = contentTop;
+				for (let t = from; t < to; t++) {
+					const ih = Math.max(1, Math.round(iwCol / aspects[t]));
+					const iw = Math.max(1, Math.round(iwCol));
+					const ch = ih + topPad + botPad + captionH;
+					placements.push({ colIdx: colNo, x, y, ch, iw, ih, cw, captionH });
+					y += ch + gutter;
+					if (y - gutter > maxBottom) maxBottom = y - gutter;
+				}
+				x += cw + gutter;
+			});
+			contentH = maxBottom;
+			outCardW = placements.reduce((mx, p) => Math.max(mx, p.cw ?? 0), 0);
+			outIw = placements.reduce((mx, p) => Math.max(mx, p.iw), 0);
+		} else {
+			contentH = placements.length ? Math.max(...placements.map((p) => p.y + p.ch)) : 0;
 		}
-		contentH = placements.length ? y - gutter : 0;
-		outCardW = placements.reduce((mx, p) => Math.max(mx, p.cw ?? 0), 0);
-		outIw = placements.reduce((mx, p) => Math.max(mx, p.iw), 0);
 	} else {
 		const colHeights = new Array(c).fill(contentTop);
 

@@ -134,7 +134,7 @@ export interface Composition {
 	lead?: 'full' | 'wide';
 	/** Image aspect of the masthead. Defaults to 2.6. */
 	leadAspect?: number;
-	/** Justified rows that fill the content width. The renderer defaults this on. */
+	/** Mosaic columns that fill the content width. The renderer defaults this on. */
 	fill?: boolean;
 }
 
