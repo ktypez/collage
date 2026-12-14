@@ -12,12 +12,14 @@
    ============================================================================= */
 
 import {
-	W, HEADER_H, PS, PB, G, CP,
-	masonry, fmtDate, makeGradient, toRgba, parseCssGradient, sheetScale,
+	W, HEADER_H, PS, PB, CP,
+	compose, fmtDate, makeGradient, toRgba, parseCssGradient, sheetScale,
 } from './layout';
 import {
 	THEMES, DAY_PRESETS, DAYS, DAY_SHORT,
 	type DayPreset, type ThemeId, type ThemeManifest,
+	type FooterStyle, type PaperStyle, type PatternStyle,
+	type StickerGlyph, type StickerStyle, type TapeStyle, type SprocketStyle,
 } from './themes';
 
 type FontKind = 'display' | 'serif' | 'mono' | 'sans';
@@ -93,10 +95,15 @@ async function ensureFonts(groups: FaceGroup[]) {
 /** Which families a manifest actually draws with. */
 function faceGroupsFor(manifest: ThemeManifest): FaceGroup[] {
 	const groups: FaceGroup[] = ['sans'];
-	const hd = manifest.canvas.header ?? {};
+	const c = manifest.canvas;
+	const hd = c.header ?? {};
+	const cell = c.cell ?? {};
 	if (hd.font === 'serif') groups.push('serif');
 	if (hd.font === 'mono') groups.push('mono');
-	if (manifest.canvas.cell?.label || manifest.canvas.dayStrip) groups.push('mono');
+	if (hd.kicker === 'mono' || hd.kickerFont === 'mono') groups.push('mono');
+	if (hd.kickerFont === 'serif') groups.push('serif');
+	if (cell.label || cell.caption || c.dayStrip || c.footer) groups.push('mono');
+	if (cell.captionFont === 'serif' || c.footer?.font === 'serif') groups.push('serif');
 	return groups;
 }
 
@@ -379,14 +386,418 @@ export async function loadImages(files: Array<File | Blob>): Promise<LoadedPhoto
 	return photos;
 }
 
-/** Draw a photo into a card cell, clipped to a rounded rect. */
-function drawPhoto(ctx: CanvasRenderingContext2D, img: CanvasImageSource, x: number, y: number, w: number, h: number, radius: number) {
+/** Intrinsic pixel size of a drawable source (bitmap or <img>). */
+function sourceSize(img: CanvasImageSource): { w: number; h: number } {
+	if (typeof HTMLImageElement !== 'undefined' && img instanceof HTMLImageElement) {
+		return { w: img.naturalWidth || img.width, h: img.naturalHeight || img.height };
+	}
+	const sized = img as { width?: number; height?: number };
+	return { w: sized.width ?? 0, h: sized.height ?? 0 };
+}
+
+/** Draw a photo into a card cell, clipped to a rounded rect. `crop` fills the
+ *  cell edge-to-edge (centred cover crop) instead of stretching the source. */
+function drawPhoto(
+	ctx: CanvasRenderingContext2D,
+	img: CanvasImageSource,
+	x: number, y: number, w: number, h: number, radius: number,
+	crop = false,
+) {
 	ctx.save();
 	roundRectPath(ctx, x, y, w, h, radius);
 	ctx.clip();
 	ctx.imageSmoothingQuality = 'high';
-	ctx.drawImage(img, x, y, w, h);
+	if (crop) {
+		const src = sourceSize(img);
+		if (src.w > 0 && src.h > 0) {
+			const scale = Math.max(w / src.w, h / src.h);
+			const cw = w / scale;
+			const chh = h / scale;
+			ctx.drawImage(img, (src.w - cw) / 2, (src.h - chh) / 2, cw, chh, x, y, w, h);
+		} else {
+			ctx.drawImage(img, x, y, w, h);
+		}
+	} else {
+		ctx.drawImage(img, x, y, w, h);
+	}
 	ctx.restore();
+}
+
+/* ---------- stickers, tape, pattern, paper, footer ---------- */
+
+/** Deterministic scissors-and-glue angles: card index → degrees. */
+const TILT_STEPS = [1, -0.8, 0.9, -1, 0.7, -0.9];
+
+function tiltFor(i: number, max: number | undefined): number {
+	if (!max) return 0;
+	return TILT_STEPS[i % TILT_STEPS.length] * max;
+}
+
+interface CardBox {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	/** 1-based position inside its own column (film strips number per strip). */
+	no: number;
+}
+
+/** Run `draw` in the card's rotated frame. */
+function withCard(ctx: CanvasRenderingContext2D, card: CardBox, deg: number, draw: () => void) {
+	ctx.save();
+	if (deg) {
+		const cx = card.x + card.w / 2;
+		const cy = card.y + card.h / 2;
+		ctx.translate(cx, cy);
+		ctx.rotate((deg * Math.PI) / 180);
+		ctx.translate(-cx, -cy);
+	}
+	draw();
+	ctx.restore();
+}
+
+function drawPattern(ctx: CanvasRenderingContext2D, p: PatternStyle, w: number, h: number) {
+	const size = Math.max(8, p.size ?? 48);
+	const color = p.color ?? '#111111';
+	const color2 = p.color2 ?? color;
+	ctx.save();
+	ctx.globalAlpha = p.opacity ?? 0.08;
+	switch (p.kind) {
+		case 'dots': {
+			const r = Math.max(2, size * 0.09);
+			ctx.fillStyle = color;
+			for (let y = size / 2; y < h; y += size) {
+				for (let x = size / 2; x < w; x += size) {
+					ctx.beginPath();
+					ctx.arc(x, y, r, 0, Math.PI * 2);
+					ctx.fill();
+				}
+			}
+			break;
+		}
+		case 'grid': {
+			ctx.strokeStyle = color;
+			ctx.lineWidth = 2;
+			ctx.beginPath();
+			for (let x = 0; x <= w; x += size) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+			for (let y = 0; y <= h; y += size) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+			ctx.stroke();
+			break;
+		}
+		case 'lines': {
+			ctx.fillStyle = color;
+			for (let y = 0; y < h; y += size) ctx.fillRect(0, y, w, 2);
+			break;
+		}
+		case 'checker': {
+			ctx.fillStyle = color2;
+			for (let y = 0, row = 0; y < h; y += size, row++) {
+				for (let x = 0, col = 0; x < w; x += size, col++) {
+					if ((row + col) % 2 === 0) continue;
+					ctx.fillRect(x, y, size, size);
+				}
+			}
+			break;
+		}
+		case 'halftone': {
+			const step = Math.max(14, size * 0.55);
+			ctx.fillStyle = color;
+			for (let y = 0, row = 0; y < h; y += step, row++) {
+				for (let x = 0; x < w; x += step) {
+					const r = step * (0.08 + 0.24 * (0.5 + 0.5 * Math.sin((x + y) / 210)));
+					ctx.beginPath();
+					ctx.arc(x + (row % 2 ? step / 2 : 0), y, r, 0, Math.PI * 2);
+					ctx.fill();
+				}
+			}
+			break;
+		}
+	}
+	ctx.restore();
+}
+
+/** A narrow paper strip over the backdrop, with a torn bottom edge. */
+function drawPaper(ctx: CanvasRenderingContext2D, paper: PaperStyle, w: number, h: number) {
+	const pw = Math.min(w, paper.width ?? 1560);
+	const x = (w - pw) / 2;
+	const tooth = 26;
+	ctx.save();
+	ctx.shadowColor = `rgba(0,0,0,${paper.shadow ?? 0.35})`;
+	ctx.shadowBlur = 48;
+	ctx.shadowOffsetY = 14;
+	ctx.beginPath();
+	ctx.moveTo(x, 0);
+	if (paper.zigzag) {
+		const low = h - tooth;
+		ctx.lineTo(x, low);
+		for (let px = x; px <= x + pw - tooth / 2; px += tooth) {
+			ctx.lineTo(px + tooth / 2, h);
+			ctx.lineTo(px + tooth, low);
+		}
+		ctx.lineTo(x + pw, low);
+		ctx.lineTo(x + pw, 0);
+	} else {
+		ctx.lineTo(x, h);
+		ctx.lineTo(x + pw, h);
+		ctx.lineTo(x + pw, 0);
+	}
+	ctx.closePath();
+	ctx.fillStyle = paper.color;
+	ctx.fill();
+	ctx.restore();
+}
+
+/** Two strips of washi tape holding the card's top corners down. */
+function drawTape(ctx: CanvasRenderingContext2D, card: CardBox, tape: TapeStyle, i: number) {
+	const tw = Math.max(90, card.w * (tape.widthRatio ?? 0.32));
+	const th = tape.height ?? 44;
+	const alpha = tape.opacity ?? 0.8;
+	const colors = [tape.color, tape.color2 ?? tape.color];
+	for (let k = 0; k < 2; k++) {
+		const cx = k === 0 ? card.x + tw * 0.24 : card.x + card.w - tw * 0.24;
+		const cy = card.y + 8;
+		ctx.save();
+		ctx.globalAlpha = alpha;
+		ctx.translate(cx, cy);
+		ctx.rotate(((k === 0 ? -1 : 1) * (8 + (i % 3) * 2) * Math.PI) / 180);
+		ctx.fillStyle = colors[k];
+		ctx.fillRect(-tw / 2, -th / 2, tw, th);
+		// torn ends read as tape, not a rectangle
+		ctx.fillStyle = 'rgba(255,255,255,0.5)';
+		ctx.beginPath();
+		ctx.moveTo(-tw / 2, -th / 2);
+		ctx.lineTo(-tw / 2 + 12, 0);
+		ctx.lineTo(-tw / 2, th / 2);
+		ctx.closePath();
+		ctx.fill();
+		ctx.beginPath();
+		ctx.moveTo(tw / 2, -th / 2);
+		ctx.lineTo(tw / 2 - 12, 0);
+		ctx.lineTo(tw / 2, th / 2);
+		ctx.closePath();
+		ctx.fill();
+		ctx.restore();
+	}
+}
+
+/** Vector doodles — no emoji font needed, and every glyph is fill+stroke. */
+function drawGlyph(ctx: CanvasRenderingContext2D, glyph: StickerGlyph, size: number, fill: string, ink: string) {
+	const s = size / 2;
+	ctx.save();
+	ctx.fillStyle = fill;
+	ctx.strokeStyle = ink;
+	ctx.lineWidth = Math.max(2, size * 0.08);
+	ctx.lineJoin = 'round';
+	ctx.lineCap = 'round';
+	ctx.beginPath();
+	switch (glyph) {
+		case 'star': {
+			for (let k = 0; k < 10; k++) {
+				const r = k % 2 === 0 ? s : s * 0.45;
+				const a = -Math.PI / 2 + (k * Math.PI) / 5;
+				const px = Math.cos(a) * r;
+				const py = Math.sin(a) * r;
+				if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+			}
+			ctx.closePath();
+			ctx.fill();
+			ctx.stroke();
+			break;
+		}
+		case 'burst': {
+			for (let k = 0; k < 16; k++) {
+				const r = k % 2 === 0 ? s : s * 0.6;
+				const a = (k * Math.PI) / 8;
+				const px = Math.cos(a) * r;
+				const py = Math.sin(a) * r;
+				if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+			}
+			ctx.closePath();
+			ctx.fill();
+			ctx.stroke();
+			break;
+		}
+		case 'spark': {
+			for (let k = 0; k < 8; k++) {
+				const r = k % 2 === 0 ? s : s * 0.28;
+				const a = -Math.PI / 2 + (k * Math.PI) / 4;
+				const px = Math.cos(a) * r;
+				const py = Math.sin(a) * r;
+				if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+			}
+			ctx.closePath();
+			ctx.fill();
+			ctx.stroke();
+			break;
+		}
+		case 'heart': {
+			ctx.moveTo(0, s * 0.75);
+			ctx.bezierCurveTo(-s * 1.15, -s * 0.05, -s * 0.6, -s * 0.95, 0, -s * 0.35);
+			ctx.bezierCurveTo(s * 0.6, -s * 0.95, s * 1.15, -s * 0.05, 0, s * 0.75);
+			ctx.closePath();
+			ctx.fill();
+			ctx.stroke();
+			break;
+		}
+		case 'plus': {
+			ctx.rect(-s * 0.3, -s * 0.8, s * 0.6, s * 1.6);
+			ctx.rect(-s * 0.8, -s * 0.3, s * 1.6, s * 0.6);
+			ctx.fill();
+			ctx.stroke();
+			break;
+		}
+		case 'arrow': {
+			ctx.moveTo(-s * 0.8, 0);
+			ctx.lineTo(s * 0.2, 0);
+			ctx.moveTo(s * 0.05, -s * 0.5);
+			ctx.lineTo(s * 0.7, 0);
+			ctx.lineTo(s * 0.05, s * 0.5);
+			ctx.stroke();
+			break;
+		}
+		case 'check': {
+			ctx.moveTo(-s * 0.8, 0);
+			ctx.lineTo(-s * 0.2, s * 0.55);
+			ctx.lineTo(s * 0.85, -s * 0.6);
+			ctx.stroke();
+			break;
+		}
+		case 'smile': {
+			ctx.arc(0, 0, s * 0.9, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.stroke();
+			ctx.fillStyle = ink;
+			ctx.beginPath();
+			ctx.arc(-s * 0.32, -s * 0.18, s * 0.1, 0, Math.PI * 2);
+			ctx.arc(s * 0.32, -s * 0.18, s * 0.1, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.strokeStyle = ink;
+			ctx.beginPath();
+			ctx.arc(0, s * 0.1, s * 0.45, 0.15 * Math.PI, 0.85 * Math.PI);
+			ctx.stroke();
+			break;
+		}
+	}
+	ctx.restore();
+}
+
+const STICKER_CORNERS = ['top-right', 'bottom-left', 'top-left', 'bottom-right'] as const;
+
+function drawSticker(ctx: CanvasRenderingContext2D, card: CardBox, style: StickerStyle, i: number) {
+	if (style.every && i % style.every !== 0) return;
+	const glyph = style.glyphs[i % style.glyphs.length];
+	const fill = style.palette[i % style.palette.length];
+	const ink = style.ink ?? '#111111';
+	const size = style.size ?? 48;
+	const corner = style.position && style.position !== 'alternate'
+		? style.position
+		: STICKER_CORNERS[i % STICKER_CORNERS.length];
+	const inset = size * 0.7 + 14;
+	const cx = corner.includes('left') ? card.x + inset : card.x + card.w - inset;
+	const cy = corner.includes('top') ? card.y + inset : card.y + card.h - inset;
+	ctx.save();
+	ctx.translate(cx, cy);
+	ctx.rotate(((i % 2 === 0 ? -1 : 1) * (7 + (i % 4) * 4) * Math.PI) / 180);
+	// die-cut white sticker underneath the doodle
+	roundRectPath(ctx, -size * 0.68, -size * 0.68, size * 1.36, size * 1.36, size * 0.28);
+	ctx.fillStyle = '#ffffff';
+	ctx.fill();
+	drawGlyph(ctx, glyph, size, fill, ink);
+	ctx.restore();
+}
+
+/** Sprocket holes down both sides of a strip, spaced off a single ladder so the
+ *  holes stay even across frame borders (film roll). */
+function drawSprockets(
+	ctx: CanvasRenderingContext2D,
+	s: SprocketStyle,
+	box: { x: number; w: number },
+	top: number,
+	bottom: number,
+) {
+	const hw = s.width ?? 22;
+	const hh = s.height ?? 28;
+	const gap = s.gap ?? 18;
+	const inset = s.inset ?? 9;
+	const color = s.color ?? '#f4ecdd';
+	const step = hh + gap;
+	const start = top + (s.start ?? 24);
+	ctx.save();
+	ctx.globalAlpha = s.opacity ?? 0.9;
+	for (let y = start; y + hh <= bottom; y += step) {
+		fillRoundRect(ctx, box.x + inset, y, hw, hh, s.rounded ?? 4, color);
+		fillRoundRect(ctx, box.x + box.w - inset - hw, y, hw, hh, s.rounded ?? 4, color);
+	}
+	ctx.restore();
+}
+
+/** Speech-bubble tail under the card's lower edge. */
+function drawTail(ctx: CanvasRenderingContext2D, card: CardBox, fill: string, side: 'left' | 'right') {
+	const tw = 52;
+	const x = side === 'left' ? card.x + 64 : card.x + card.w - 64 - tw;
+	const y = card.y + card.h - 2;
+	ctx.save();
+	ctx.fillStyle = fill;
+	ctx.beginPath();
+	ctx.moveTo(x, y - 6);
+	ctx.lineTo(x + tw, y - 6);
+	ctx.lineTo(x + (side === 'left' ? 4 : tw - 4), y + 38);
+	ctx.closePath();
+	ctx.fill();
+	ctx.restore();
+}
+
+/** Footer band height, added under the content by the renderer. */
+function footerHeight(f: FooterStyle): number {
+	return 120 + (f.size ?? 30) + (f.barcode ? 96 : 0);
+}
+
+function drawBarcode(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
+	ctx.save();
+	ctx.fillStyle = color;
+	let px = x;
+	let seed = 20261206;
+	while (px < x + w) {
+		seed = (seed * 1103515245 + 12345) % 2147483647;
+		const bw = 2 + (seed % 6);
+		if ((seed >> 5) % 3 !== 0) ctx.fillRect(px, y, bw, h);
+		px += bw + 3 + (seed % 4);
+	}
+	ctx.restore();
+}
+
+/** Footer band inside a `box` (x + width), so a narrow receipt strip keeps its
+ *  rule and barcode on the paper instead of running under the desk. */
+function drawFooter(
+	ctx: CanvasRenderingContext2D,
+	f: FooterStyle,
+	box: { x: number; w: number },
+	bandTop: number,
+	bandH: number,
+) {
+	const size = f.size ?? 30;
+	const color = f.color ?? '#111111';
+	const align = f.align ?? 'center';
+	const margin = align === 'center' ? box.x + box.w / 2 : align === 'right' ? box.x + box.w : box.x;
+	if (f.rule !== false) {
+		ctx.save();
+		ctx.strokeStyle = f.ruleColor ?? color;
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.moveTo(box.x, bandTop + 10);
+		ctx.lineTo(box.x + box.w, bandTop + 10);
+		ctx.stroke();
+		ctx.restore();
+	}
+	const baseline = bandTop + 10 + 28 + size;
+	drawText(ctx, f.text ?? '', margin, baseline, {
+		size, font: f.font ?? 'mono', color, align,
+	});
+	if (f.barcode) {
+		const bw = Math.min(720, box.w * 0.5);
+		const bx = align === 'center' ? box.x + (box.w - bw) / 2 : align === 'right' ? box.x + box.w - bw : box.x;
+		drawBarcode(ctx, bx, Math.min(baseline + 26, bandTop + bandH - 84), bw, 58, f.barcodeColor ?? color);
+	}
 }
 
 /* ---------- photoFx ---------- */
@@ -414,6 +825,7 @@ function drawPhotoFx(
 	img: CanvasImageSource,
 	x: number, y: number, w: number, h: number, radius: number,
 	saturation: number, brightness: number,
+	crop = false,
 ) {
 	const cw = Math.max(1, Math.round(w));
 	const chh = Math.max(1, Math.round(h));
@@ -421,7 +833,19 @@ function drawPhotoFx(
 	tmp.width = cw;
 	tmp.height = chh;
 	const tctx = tmp.getContext('2d')!;
-	tctx.drawImage(img, 0, 0, cw, chh);
+	if (crop) {
+		const src = sourceSize(img);
+		if (src.w > 0 && src.h > 0) {
+			const scale = Math.max(cw / src.w, chh / src.h);
+			const scw = cw / scale;
+			const sch = chh / scale;
+			tctx.drawImage(img, (src.w - scw) / 2, (src.h - sch) / 2, scw, sch, 0, 0, cw, chh);
+		} else {
+			tctx.drawImage(img, 0, 0, cw, chh);
+		}
+	} else {
+		tctx.drawImage(img, 0, 0, cw, chh);
+	}
 	const data = tctx.getImageData(0, 0, cw, chh);
 	const px = data.data;
 	for (let i = 0; i < px.length; i += 4) {
@@ -542,7 +966,6 @@ async function renderThemed(
 	const date = fmtDate(opts.date);
 	const c = manifest.canvas;
 	const cell = c.cell ?? {};
-	const topPad = CP;
 
 	const sizes = photos.map((p) => ({ w: p.width, h: p.height }));
 	const hasBoth = !!opts.name;
@@ -550,16 +973,58 @@ async function renderThemed(
 	const hd = c.header ?? {};
 	const isV5Week = manifest.id === '7days' && !hd.presetHeader;
 	const headerHForLayout = isV5Week ? HEADER_H + 90 : HEADER_H;
-	const L = masonry(sizes, { headerH: headerHForLayout, hasBoth });
 
-	const H = L.totalH;
+	const comp = c.composition ?? {};
+	const pad = cell.pad ?? CP;
+	const captionH = cell.caption ? (cell.captionH ?? Math.round((cell.labelSize ?? 24) * 2.2)) : 0;
+	const footerH = c.footer ? footerHeight(c.footer) : 0;
+	const cover = !!comp.aspect;
+
+	const L = compose(sizes, {
+		headerH: headerHForLayout,
+		hasBoth,
+		cols: comp.cols,
+		aspect: comp.aspect,
+		gutter: comp.gutter,
+		width: comp.width,
+		lead: comp.lead,
+		leadAspect: comp.leadAspect,
+		pad: cell.pad,
+		padBottom: cell.padBottom,
+		captionH,
+	});
+
+	const H = L.totalH + footerH;
 	const { canvas, ctx } = createSheet(W, H);
 
-	const cards = L.placements.map((p) => ({ x: p.x, y: L.contentY + p.y, w: L.cardW, h: p.ch }));
+	const cards: CardBox[] = [];
+	{
+		// Frame numbers can restart on every column, so two film strips side by
+		// side both read 01A, 02A, 03A instead of 01A, 02A across the row.
+		const seen = new Map<number, number>();
+		for (const p of L.placements) {
+			const no = (seen.get(p.colIdx) ?? 0) + 1;
+			seen.set(p.colIdx, no);
+			cards.push({
+				x: p.x,
+				y: L.contentY + p.y,
+				w: p.cw ?? L.cardW,
+				h: p.ch,
+				no,
+			});
+		}
+	}
+	const tilt = cell.tilt ?? 0;
 	const preset = c.dayStrip ? opts.preset : null;
 
 	/* ---------------- 1. backdrop ---------------- */
 	fillBackground(ctx, c.bg, W, H);
+
+	// Paper texture: cheap repeating geometry, drawn under everything else.
+	if (c.pattern) drawPattern(ctx, c.pattern, W, H);
+
+	// A narrow paper strip (thermal receipt) laid on the desk before any type.
+	if (c.paper) drawPaper(ctx, c.paper, W, H);
 
 	// Dithered pixel-art texture: cover-fitted, nearest-neighbour scaled (so the
 	// pixels stay hard), then faded into the paper towards the top. Drawn before
@@ -645,6 +1110,32 @@ async function renderThemed(
 	const margin = Math.max(72, hd.margin || 96);
 	const textX = align === 'left' ? margin : align === 'right' ? W - margin : W / 2;
 
+	const nameSize = hd.nameSize ?? Math.round(HEADER_H * (hasBoth ? 0.3 : 0.34));
+	const nameY = Math.round(HEADER_H * (hasBoth ? 0.47 : 0.55));
+	const dateSize = hd.dateSize ?? Math.round(HEADER_H * 0.13);
+	const dateY = Math.round(HEADER_H * (hasBoth ? 0.78 : 0.55));
+	const glow = hd.glow && hd.color ? hexToRgba(hd.color, 0.9) : null;
+
+	const paintHeaderText = (dx: number, dy: number, override?: string) => {
+		if (opts.name) {
+			drawText(ctx, opts.name, textX + dx, nameY + dy, {
+				size: nameSize,
+				font: nameFont,
+				color: override ?? hexToRgba(ink, 0.9),
+				align,
+				glow: override ? null : glow,
+				tracking: `${(-nameSize * 0.012).toFixed(2)}px`,
+			});
+		}
+		drawText(ctx, date, textX + dx, dateY + dy, {
+			size: dateSize,
+			font: nameFont,
+			color: override ?? hexToRgba(ink, 0.8),
+			align,
+			tracking: `${(-dateSize * 0.008).toFixed(2)}px`,
+		});
+	};
+
 	if (hd.kicker) {
 		const kickerFont: FontKind =
 			hd.kickerFont === 'serif'
@@ -658,31 +1149,35 @@ async function renderThemed(
 		const kickerY = hd.kickerY || Math.round(HEADER_H * 0.18);
 		const kickerColor = hd.kickerColor || hd.color || '#ffffff';
 		const kickerFill = String(kickerColor).startsWith('#') ? hexToRgba(kickerColor, 0.78) : kickerColor;
-		drawText(ctx, String(hd.kicker), textX, kickerY, { size: kickerSize, font: kickerFont, color: kickerFill, align });
+
+		if (hd.kickerTag) {
+			const tag = hd.kickerTag;
+			const tw = measureText(ctx, String(hd.kicker), kickerSize, kickerFont) + (tag.padX ?? 16) * 2;
+			const th = kickerSize + (tag.padY ?? 8) * 2 + 8;
+			const bx = align === 'left' ? textX : align === 'right' ? textX - tw : textX - tw / 2;
+			const by = kickerY - kickerSize - (tag.padY ?? 8);
+			ctx.save();
+			ctx.translate(bx + tw / 2, by + th / 2);
+			ctx.rotate(((tag.rotate ?? 0) * Math.PI) / 180);
+			ctx.translate(-(bx + tw / 2), -(by + th / 2));
+			fillRoundRect(ctx, bx, by, tw, th, th / 2, tag.bg);
+			drawText(ctx, String(hd.kicker), bx + (tag.padX ?? 16), by + th / 2 + kickerSize * 0.35, {
+				size: kickerSize, font: kickerFont, color: tag.color ?? kickerFill,
+			});
+			ctx.restore();
+		} else {
+			drawText(ctx, String(hd.kicker), textX, kickerY, { size: kickerSize, font: kickerFont, color: kickerFill, align });
+		}
 	}
 
-	const glow = hd.glow && hd.color ? hexToRgba(hd.color, 0.9) : null;
-	if (opts.name) {
-		const nameSize = Math.round(HEADER_H * (hasBoth ? 0.3 : 0.34));
-		drawText(ctx, opts.name, textX, Math.round(HEADER_H * (hasBoth ? 0.47 : 0.55)), {
-			size: nameSize,
-			font: nameFont,
-			color: hexToRgba(ink, 0.9),
-			align,
-			glow,
-			tracking: `${(-nameSize * 0.012).toFixed(2)}px`,
-		});
+	// Riso-style misregistration: a coloured ghost of the name/date underneath.
+	if (hd.misprint) {
+		ctx.save();
+		ctx.globalAlpha = hd.misprint.alpha ?? 0.7;
+		paintHeaderText(hd.misprint.dx, hd.misprint.dy, hd.misprint.color);
+		ctx.restore();
 	}
-	{
-		const dateSize = Math.round(HEADER_H * 0.13);
-		drawText(ctx, date, textX, Math.round(HEADER_H * (hasBoth ? 0.78 : 0.55)), {
-			size: dateSize,
-			font: nameFont,
-			color: hexToRgba(ink, 0.8),
-			align,
-			tracking: `${(-dateSize * 0.008).toFixed(2)}px`,
-		});
-	}
+	paintHeaderText(0, 0);
 
 	// 7days V5: playful header marks (asterisk sticker, squiggle, confetti in day accent)
 	if (isV5Week && presetStops) {
@@ -735,36 +1230,46 @@ async function renderThemed(
 	if (cell.backplate) {
 		const plate = cell.backplate;
 		const radius = plate.rounded ?? cell.rounded ?? 0;
-		for (const card of cards) {
-			fillRoundRect(ctx, card.x + (plate.dx || 0), card.y + (plate.dy || 0), card.w, card.h, radius, plate.fill);
-		}
+		cards.forEach((card, i) => {
+			const fill = plate.palette?.length ? plate.palette[i % plate.palette.length] : plate.fill;
+			withCard(ctx, card, tiltFor(i, tilt), () => {
+				fillRoundRect(ctx, card.x + (plate.dx || 0), card.y + (plate.dy || 0), card.w, card.h, radius, fill);
+			});
+		});
 	}
 
 	// cell chip background
 	if (cell.bg) {
-		const grad = parseCssGradient(cell.bg);
-		for (const card of cards) {
-			const fill = grad
-				? makeGradient(
-						ctx,
-						grad.stops,
-						card.x,
-						card.y,
-						grad.deg >= 135 && grad.deg <= 225 ? card.x : card.x + card.w,
-						grad.deg >= 135 && grad.deg <= 225 ? card.y + card.h : card.y,
-					)
-				: cell.bg;
-			if (cell.shadow) {
-				ctx.save();
-				ctx.shadowColor = `rgba(0,0,0,${cell.shadow})`;
-				ctx.shadowBlur = 16;
-				ctx.shadowOffsetY = 8;
-				fillRoundRect(ctx, card.x, card.y, card.w, card.h, cell.rounded || 0, fill);
-				ctx.restore();
-			} else {
-				fillRoundRect(ctx, card.x, card.y, card.w, card.h, cell.rounded || 0, fill);
-			}
-		}
+		cards.forEach((card, i) => {
+			const bg = cell.bgPalette?.length ? cell.bgPalette[i % cell.bgPalette.length] : cell.bg!;
+			const grad = parseCssGradient(bg);
+			withCard(ctx, card, tiltFor(i, tilt), () => {
+				const fill = grad
+					? makeGradient(
+							ctx,
+							grad.stops,
+							card.x,
+							card.y,
+							grad.deg >= 135 && grad.deg <= 225 ? card.x : card.x + card.w,
+							grad.deg >= 135 && grad.deg <= 225 ? card.y + card.h : card.y,
+						)
+					: bg;
+				if (cell.shadow) {
+					ctx.save();
+					ctx.shadowColor = `rgba(0,0,0,${cell.shadow})`;
+					ctx.shadowBlur = 16;
+					ctx.shadowOffsetY = 8;
+					fillRoundRect(ctx, card.x, card.y, card.w, card.h, cell.rounded || 0, fill);
+					ctx.restore();
+				} else {
+					fillRoundRect(ctx, card.x, card.y, card.w, card.h, cell.rounded || 0, fill);
+				}
+				if (cell.tail) {
+					const side = cell.tail === 'alternate' ? (i % 2 === 0 ? 'left' : 'right') : cell.tail;
+					drawTail(ctx, card, grad ? grad.stops[0] : bg, side);
+				}
+			});
+		});
 	}
 
 	/* ---------------- 2. photos ---------------- */
@@ -779,7 +1284,9 @@ async function renderThemed(
 		for (let i = 0; i < cards.length; i++) {
 			const p = L.placements[i];
 			const card = cards[i];
-			drawPhoto(ctx, photos[i].source, card.x + CP, card.y + topPad, p.iw, p.ih, photoRadius);
+			withCard(ctx, card, tiltFor(i, tilt), () => {
+				drawPhoto(ctx, photos[i].source, card.x + pad, card.y + pad, p.iw, p.ih, photoRadius, cover);
+			});
 		}
 		ctx.filter = 'none';
 	} else if (fx) {
@@ -787,13 +1294,17 @@ async function renderThemed(
 		for (let i = 0; i < cards.length; i++) {
 			const p = L.placements[i];
 			const card = cards[i];
-			drawPhotoFx(ctx, photos[i].source, card.x + CP, card.y + topPad, p.iw, p.ih, photoRadius, saturation, brightness);
+			withCard(ctx, card, tiltFor(i, tilt), () => {
+				drawPhotoFx(ctx, photos[i].source, card.x + pad, card.y + pad, p.iw, p.ih, photoRadius, saturation, brightness, cover);
+			});
 		}
 	} else {
 		for (let i = 0; i < cards.length; i++) {
 			const p = L.placements[i];
 			const card = cards[i];
-			drawPhoto(ctx, photos[i].source, card.x + CP, card.y + topPad, p.iw, p.ih, photoRadius);
+			withCard(ctx, card, tiltFor(i, tilt), () => {
+				drawPhoto(ctx, photos[i].source, card.x + pad, card.y + pad, p.iw, p.ih, photoRadius, cover);
+			});
 		}
 	}
 
@@ -868,11 +1379,31 @@ async function renderThemed(
 		}
 	}
 
+	// Everything per-card is drawn in the card's own (optionally tilted) frame,
+	// so borders, ticks, tape and stickers all stick to the photo.
+	const labelText = (i: number, card?: CardBox) => {
+		const n = cell.labelPerColumn && card ? card.no : i + 1;
+		const padded = String(n).padStart(2, '0');
+		return cell.label === true ? padded : String(cell.label ?? '').replace('{n}', padded);
+	};
+
+	const strokeCard = (card: CardBox, r: number, style: string) => {
+		const width = cell.width || 2;
+		ctx.save();
+		if (style === 'dashed') ctx.setLineDash([width * 5, width * 3]);
+		else if (style === 'dotted') ctx.setLineDash([0.1, width * 2.4]);
+		ctx.lineCap = style === 'dotted' ? 'round' : 'butt';
+		strokeRoundRect(ctx, card.x, card.y, card.w, card.h, r, cell.border!, width);
+		ctx.restore();
+	};
+
 	// cell borders
 	if (cell.border && cell.width) {
-		for (const card of cards) {
-			strokeRoundRect(ctx, card.x, card.y, card.w, card.h, cell.rounded || 0, cell.border, cell.width);
-		}
+		cards.forEach((card, i) => {
+			withCard(ctx, card, tiltFor(i, tilt), () => {
+				strokeCard(card, cell.rounded || 0, cell.borderStyle ?? 'solid');
+			});
+		});
 	}
 
 	// registration / crop marks
@@ -882,40 +1413,81 @@ async function renderThemed(
 		const size = marks.size || 30;
 		const width = marks.width || 3;
 		const inset = marks.inset ?? 10;
-		for (const card of cards) {
-			const left = card.x + inset;
-			const right = card.x + card.w - inset;
-			const top = card.y + inset;
-			const bottom = card.y + card.h - inset;
-			ctx.strokeStyle = color;
-			ctx.lineWidth = width;
-			ctx.lineCap = 'square';
-			ctx.beginPath();
-			ctx.moveTo(left, top + size); ctx.lineTo(left, top); ctx.lineTo(left + size, top);
-			ctx.moveTo(right - size, top); ctx.lineTo(right, top); ctx.lineTo(right, top + size);
-			ctx.moveTo(left, bottom - size); ctx.lineTo(left, bottom); ctx.lineTo(left + size, bottom);
-			ctx.moveTo(right - size, bottom); ctx.lineTo(right, bottom); ctx.lineTo(right, bottom - size);
-			ctx.stroke();
-		}
+		cards.forEach((card, i) => {
+			withCard(ctx, card, tiltFor(i, tilt), () => {
+				const left = card.x + inset;
+				const right = card.x + card.w - inset;
+				const top = card.y + inset;
+				const bottom = card.y + card.h - inset;
+				ctx.strokeStyle = color;
+				ctx.lineWidth = width;
+				ctx.lineCap = 'square';
+				ctx.beginPath();
+				ctx.moveTo(left, top + size); ctx.lineTo(left, top); ctx.lineTo(left + size, top);
+				ctx.moveTo(right - size, top); ctx.lineTo(right, top); ctx.lineTo(right, top + size);
+				ctx.moveTo(left, bottom - size); ctx.lineTo(left, bottom); ctx.lineTo(left + size, bottom);
+				ctx.moveTo(right - size, bottom); ctx.lineTo(right, bottom); ctx.lineTo(right, bottom - size);
+				ctx.stroke();
+			});
+		});
 	}
 
-	// labels
-	if (cell.label) {
+	// 35mm sprocket holes: one ladder down each side of every strip, so a sheet
+	// of two strips shows four ladders (outer edges + the pair facing the gutter)
+	if (c.sprockets) {
+		const strips = new Map<number, number>();
+		for (const card of cards) if (!strips.has(card.x)) strips.set(card.x, card.w);
+		const top = L.contentY - 16;
+		const bottom = L.totalH - 24;
+		for (const [x, w] of strips) drawSprockets(ctx, c.sprockets, { x, w }, top, bottom);
+	}
+
+	// caption band (press / field guide / receipt): label text under the photo
+	if (cell.caption) {
+		const ch = captionH || Math.round((cell.labelSize ?? 24) * 2.2);
+		const size = Math.max(16, Math.round(ch * 0.38));
+		const font: FontKind = cell.captionFont ?? 'mono';
+		const color = cell.captionColor ?? cell.labelColor ?? '#111111';
+		const align = cell.captionAlign ?? 'left';
+		const inset = pad + 4;
+		cards.forEach((card, i) => {
+			withCard(ctx, card, tiltFor(i, tilt), () => {
+				const top = card.y + card.h - ch;
+				if (cell.captionRule) {
+					ctx.save();
+					ctx.strokeStyle = cell.captionRuleColor ?? color;
+					ctx.globalAlpha = 0.5;
+					ctx.lineWidth = 2;
+					ctx.beginPath();
+					ctx.moveTo(card.x + inset, top + 2);
+					ctx.lineTo(card.x + card.w - inset, top + 2);
+					ctx.stroke();
+					ctx.restore();
+				}
+				const x = align === 'left' ? card.x + inset : align === 'right' ? card.x + card.w - inset : card.x + card.w / 2;
+				drawText(ctx, labelText(i, card), x, top + Math.round(ch / 2 + size * 0.36), {
+					size, font, color, align,
+				});
+			});
+		});
+	} else if (cell.label) {
 		const ls = cell.labelSize || 26;
-		const pad = cell.labelPad || 12;
+		const lpad = cell.labelPad || 12;
 		const baseH = cell.labelHeight || 34;
 		const inset = cell.labelInset ?? 12;
 		const position = cell.labelPosition || 'bottom-right';
 		const dayAccent = manifest.id === '7days' && presetStops ? presetStops[1] : null;
 		cards.forEach((card, i) => {
-			const text =
-				cell.label === true
-					? String(i + 1).padStart(2, '0')
-					: String(cell.label).replace('{n}', String(i + 1).padStart(2, '0'));
-			const labelBg = dayAccent || cell.labelBg || 'rgba(0,0,0,0.55)';
-			const labelColor = dayAccent ? contrastTextOn(dayAccent) : (cell.labelColor ?? '#fff');
+			const text = labelText(i, card);
+			const paletteBg = cell.labelPalette?.length
+				? cell.labelPalette[i % cell.labelPalette.length]
+				: null;
+			const labelBg = dayAccent || paletteBg || cell.labelBg || 'rgba(0,0,0,0.55)';
+			const labelColor = dayAccent || paletteBg
+				? contrastTextOn(labelBg)
+				: (cell.labelColor ?? '#fff');
 			const textW = measureText(ctx, text, ls, 'mono');
-			const boxW = textW + pad * 2;
+			const boxW = textW + lpad * 2;
 			const isCircle = cell.labelShape === 'circle';
 			const boxH = isCircle ? Math.max(baseH, boxW) : baseH;
 			let x = card.x + inset;
@@ -925,21 +1497,33 @@ async function renderThemed(
 			if (position.includes('right')) x = card.x + card.w - boxW - inset;
 			if (position.includes('center')) x = card.x + (card.w - boxW) / 2;
 
-			if (isCircle) {
-				const cx = x + boxW / 2;
-				const cy = y + boxH / 2;
-				ctx.beginPath();
-				ctx.arc(cx, cy, boxH / 2, 0, Math.PI * 2);
-				ctx.fillStyle = labelBg;
-				ctx.fill();
-				drawText(ctx, text, cx - textW / 2, cy + Math.round(ls * 0.35), { size: ls, font: 'mono', color: labelColor });
-			} else {
+			withCard(ctx, card, tiltFor(i, tilt), () => {
 				const radius = cell.labelRounded ?? (cell.rounded ? Math.min(14, cell.rounded / 2) : 0);
-				fillRoundRect(ctx, x, y, boxW, boxH, radius, labelBg);
-				drawText(ctx, text, x + pad, y + boxH - Math.round(ls * 0.3), { size: ls, font: 'mono', color: labelColor });
-			}
+				if (isCircle) {
+					const cx = x + boxW / 2;
+					const cy = y + boxH / 2;
+					ctx.beginPath();
+					ctx.arc(cx, cy, boxH / 2, 0, Math.PI * 2);
+					ctx.fillStyle = labelBg;
+					ctx.fill();
+					drawText(ctx, text, cx - textW / 2, cy + Math.round(ls * 0.35), { size: ls, font: 'mono', color: labelColor });
+				} else if (boxW > 0) {
+					fillRoundRect(ctx, x, y, boxW, boxH, radius, labelBg);
+					drawText(ctx, text, x + lpad, y + boxH - Math.round(ls * 0.3), { size: ls, font: 'mono', color: labelColor });
+				} else {
+					drawText(ctx, text, x, y + boxH - Math.round(ls * 0.3), { size: ls, font: 'mono', color: labelColor });
+				}
+			});
 		});
 	}
+
+	// washi tape across the top corners + die-cut stickers on the photo
+	cards.forEach((card, i) => {
+		withCard(ctx, card, tiltFor(i, tilt), () => {
+			if (cell.tape) drawTape(ctx, card, cell.tape, i);
+			if (cell.stickers) drawSticker(ctx, card, cell.stickers, i);
+		});
+	});
 
 	// chrome: frame + film perforations
 	const ch = c.chrome;
@@ -950,7 +1534,10 @@ async function renderThemed(
 			ctx.save();
 			ctx.globalAlpha = f.opacity ?? 1;
 			const frameColor = manifest.id === '7days' && presetStops ? presetStops[1] : f.color;
-			strokeRoundRect(ctx, inset, inset, W - inset * 2, H - inset * 2, f.rounded ?? 0, frameColor, (f.width || 2) + (manifest.id === '7days' ? 1 : 0));
+			const fw = (f.width || 2) + (manifest.id === '7days' ? 1 : 0);
+			if (f.style === 'dashed') ctx.setLineDash([fw * 5, fw * 3]);
+			else if (f.style === 'dotted') ctx.setLineDash([0.1, fw * 2.4]);
+			strokeRoundRect(ctx, inset, inset, W - inset * 2, H - inset * 2, f.rounded ?? 0, frameColor, fw);
 			ctx.restore();
 		}
 		if (ch.filmPerforations) {
@@ -968,6 +1555,18 @@ async function renderThemed(
 			}
 			ctx.restore();
 		}
+	}
+
+	// printed footer band (receipt cut-off, newspaper colophon, read receipt)
+	if (c.footer) {
+		const paperW = c.paper ? Math.min(W, c.paper.width ?? 1560) : 0;
+		const stripW = !c.paper && comp.width ? Math.min(W, comp.width) : 0;
+		const box = c.paper
+			? { x: Math.round((W - paperW) / 2) + pad, w: paperW - pad * 2 }
+			: stripW
+				? { x: Math.round((W - stripW) / 2) + PS, w: stripW - PS * 2 }
+				: { x: PS, w: W - PS * 2 };
+		drawFooter(ctx, c.footer, box, L.totalH, footerH);
 	}
 
 	return canvas;

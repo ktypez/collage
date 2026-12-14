@@ -49,6 +49,12 @@ export interface Placement {
 	iw: number;
 	/** inner image height (derived from source aspect) */
 	ih: number;
+	/** card width when it differs from the grid (full-bleed lead photo) */
+	cw?: number;
+	/** reserved caption band under the image, folded into `ch` */
+	captionH?: number;
+	/** the first, full-width masthead photo */
+	lead?: boolean;
 }
 
 export function cols(n: number): number {
@@ -64,6 +70,104 @@ export interface LayoutResult {
 	contentH: number;
 	totalH: number;
 	contentY: number;
+	/** left edge of the content block (0 for the default full-width sheet) */
+	left: number;
+}
+
+/** Optional composition overrides. Every field is optional on purpose: a theme
+ *  that sets none of them gets exactly the geometry the renderer had before. */
+export interface ComposeOpts {
+	headerH: number;
+	hasBoth?: boolean;
+	/** Column count. Defaults to `cols(count)`, capped at the photo count. */
+	cols?: number;
+	/** Fixed image aspect (width ÷ height). Enables cover-cropping. */
+	aspect?: number;
+	/** Column gutter. Defaults to G. */
+	gutter?: number;
+	/** Outer content width, centred on the 2160px sheet. Defaults to W. */
+	width?: number;
+	/** Photo 0 becomes a masthead: full width, or the width of two columns. */
+	lead?: 'full' | 'wide';
+	/** Image aspect of the lead photo. Defaults to 2.6 (a wide banner). */
+	leadAspect?: number;
+	/** Inner padding around each photo. Defaults to CP. */
+	pad?: number;
+	/** Extra padding under the photo (polaroid bottoms, caption bands). */
+	padBottom?: number;
+	/** Height reserved under every photo for a caption band. */
+	captionH?: number;
+}
+
+/**
+ * Compose a sheet: an optional masthead lead plus a masonry grid. Split out of
+ * `masonry()` so themes can change rhythm (columns, fixed aspect, narrow paper,
+ * captions) without touching the untouched-theme numbers — `masonry()` is the
+ * zero-option wrapper and is verified against the old geometry in the tests.
+ */
+export function compose(sizes: Array<{ w: number; h: number }>, opts: ComposeOpts): LayoutResult {
+	const count = sizes.length;
+	const gutter = opts.gutter ?? G;
+	const width = opts.width ?? W;
+	const left = Math.round((W - width) / 2);
+	const topPad = opts.pad ?? CP;
+	const botPad = topPad + (opts.padBottom ?? 0);
+	const captionH = opts.captionH ?? 0;
+	const c = Math.max(1, Math.min(opts.cols ?? cols(count), Math.max(1, count)));
+
+	const usable = width - PS * 2;
+	const cardW = Math.floor((usable - gutter * (c - 1)) / c);
+	const iw = cardW - topPad * 2;
+
+	const placements: Placement[] = [];
+	const lead = count > 1 ? (opts.lead ?? null) : null;
+	let contentTop = 0;
+
+	if (lead) {
+		const leadW = lead === 'full' ? usable : cardW * 2 + gutter;
+		const leadIw = leadW - topPad * 2;
+		const leadIh = Math.round(leadIw / (opts.leadAspect ?? 2.6));
+		placements.push({
+			colIdx: -1,
+			x: left + PS,
+			y: 0,
+			ch: leadIh + topPad + botPad + captionH,
+			iw: leadIw,
+			ih: leadIh,
+			cw: leadW,
+			captionH,
+			lead: true,
+		});
+		contentTop = leadIh + topPad + botPad + captionH + gutter;
+	}
+
+	const colHeights = new Array(c).fill(contentTop);
+
+	for (let i = 0; i < count; i++) {
+		if (lead && i === 0) continue;
+		const s = sizes[i];
+		const w = s.w > 0 ? s.w : iw;
+		const h = s.h > 0 ? s.h : iw;
+		const ih = opts.aspect
+			? Math.round(iw / opts.aspect)
+			: Math.round((iw * h) / w) || iw;
+		const ch = ih + topPad + botPad + captionH;
+		const colIdx = colHeights.indexOf(Math.min(...colHeights));
+		const x = left + PS + colIdx * (cardW + gutter);
+		const y = colHeights[colIdx];
+		placements.push({ colIdx, x, y, ch, iw, ih, captionH });
+		colHeights[colIdx] += ch + gutter;
+	}
+
+	const contentH = Math.max(...colHeights) - gutter;
+
+	// themed: content starts exactly 44px below the date baseline (mirrors the
+	// date y-position formula in the sharp renderer's renderBackdrop)
+	const dateBaseY = Math.round(opts.headerH * ((opts.hasBoth ?? true) ? 0.78 : 0.55));
+	const contentY = dateBaseY + 44;
+	const totalH = contentY + contentH + PB;
+
+	return { cardW, iw, placements, contentH, totalH, contentY, left };
 }
 
 /**
@@ -76,42 +180,7 @@ export function masonry(
 	sizes: Array<{ w: number; h: number }>,
 	opts: { headerH: number; hasBoth?: boolean } = { headerH: HEADER_H },
 ): LayoutResult {
-	const count = sizes.length;
-	const c = cols(count);
-	const topPad = CP;
-	const botPad = CP;
-
-	const usable = W - PS * 2;
-	const cardW = Math.floor((usable - G * (c - 1)) / c);
-	const iw = cardW - CP * 2;
-
-	const dims = sizes.map((s) => {
-		const w = s.w > 0 ? s.w : iw;
-		const h = s.h > 0 ? s.h : iw;
-		const ih = Math.round((iw * h) / w) || iw;
-		return { ih, ch: ih + topPad + botPad };
-	});
-
-	const colHeights = new Array(c).fill(0);
-	const placements: Placement[] = [];
-
-	for (let i = 0; i < count; i++) {
-		const colIdx = colHeights.indexOf(Math.min(...colHeights));
-		const x = PS + colIdx * (cardW + G);
-		const y = colHeights[colIdx];
-		placements.push({ colIdx, x, y, ch: dims[i].ch, iw, ih: dims[i].ih });
-		colHeights[colIdx] += dims[i].ch + G;
-	}
-
-	const contentH = Math.max(...colHeights) - G;
-
-	// themed: content starts exactly 44px below the date baseline (mirrors the
-	// date y-position formula in the sharp renderer's renderBackdrop)
-	const dateBaseY = Math.round(opts.headerH * ((opts.hasBoth ?? true) ? 0.78 : 0.55));
-	const contentY = dateBaseY + 44;
-	const totalH = contentY + contentH + PB;
-
-	return { cardW, iw, placements, contentH, totalH, contentY };
+	return compose(sizes, { headerH: opts.headerH, hasBoth: opts.hasBoth });
 }
 
 const MONTHS = [
