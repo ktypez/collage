@@ -50,20 +50,19 @@ CORS และไม่มี service ที่ต้องคอยให้ต
 | `web/static/previews/` | รูปตัวอย่าง output ต่อธีม (`pv-<id>.jpg`) + `og.jpg` |
 | `web/static/textures/` | พื้นหลัง pixel-art แบบ dither (`dither-day.png` / `dither-night.png`, 384×214) — ใช้ทั้งหน้าเว็บ (body backdrop ตาม light/dark) และธีม `fieldguide` |
 
-ธีมทั้ง 15: `7days`, `claude`, `lumen`, `post`, `fieldguide`, `mochi`,
-`nightshift`, `glitch`, `anime`, `tape`, `press`, `film`, `stickers`, `receipt`, `chat`
+ธีมทั้ง 12: `7days`, `claude`, `lumen`, `post`, `fieldguide`, `mochi`,
+`nightshift`, `glitch`, `anime`, `tape`, `stickers`, `chat`
 (ธีม `cinema`/`velvet`/`polar` ถูกถอดออก — แทนด้วยชุด editorial "field guide"
 ที่ยืมภาษาดีไซน์จากโปรเจกต์ `data-ledger`; ธีม `min`/`noc`/`rack` เป็นของรุ่นเก่า ไม่มีแล้ว
-และ `studio` ถูกยุบรวมเข้า `nightshift` (เงียบ) กับ `glitch` (เสียงดัง) แล้ว)
+และ `studio` ถูกยุบรวมเข้า `nightshift` (เงียบ) กับ `glitch` (เสียงดัง) แล้ว;
+ธีม `press`/`film`/`receipt` ถูกถอดออก — แทนด้วยธีมกวนๆ `stickers` กับ `chat`)
 
 ธีมไม่ได้ต่างกันแค่สีอีกต่อไป — `canvas.composition` (`cols`, `aspect`, `gutter`, `width`,
 `lead`, `leadAspect`) เปลี่ยนจังหวะของหน้ากระดาษ และ `canvas.pattern` / `canvas.paper` /
 `canvas.sprockets` / `canvas.footer` / `cell.caption` / `cell.tape` / `cell.stickers` /
-`cell.tail` / `cell.tilt` เพิ่ม element ที่วาดจริงใน `render.ts` — `film` คือฟิล์ม 35mm
-สองเส้นวางข้างกัน (`cols: 2` + `aspect: 1.5` + sprocket สี่แถว + เลขเฟรม `12A`
-เริ่มนับใหม่ทุกเส้น + footer "DO NOT X-RAY") ส่วนสามตัวท้ายเป็นธีม "กวนๆ" เต็มรูปแบบ: `stickers` (polaroid เอียง +
-เทป + สติกเกอร์ vector), `receipt` (กระดาษความร้อนแคบ + ขอบ dashed + barcode),
-`chat` (บับเบิลแชทมีหาง + สลับเขียว/ขาว + read receipt)
+`cell.tail` / `cell.tilt` เพิ่ม element ที่วาดจริงใน `render.ts` — สองตัวท้ายเป็นธีม
+"กวนๆ" เต็มรูปแบบ: `stickers` (polaroid เอียง + เทป + สติกเกอร์ vector) กับ `chat`
+(บับเบิลแชทมีหาง + สลับเขียว/ขาว + read receipt)
 
 ## คำสั่ง
 

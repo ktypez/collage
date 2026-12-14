@@ -13,7 +13,7 @@ npm test           # layout + manifest invariants, no browser needed
 npm run previews   # re-render static/previews/pv-<id>.jpg (needs Chromium)
 ```
 
-ธีมมี 15 แบบ — ต่างกันที่โครงสร้าง (จำนวนคอลัมน์, aspect, masthead, แถบกระดาษ,
-caption band, เทป/สติกเกอร์/หางบับเบิล) ไม่ใช่แค่เปลี่ยนสี
+ธีมมี 12 แบบ — ต่างกันที่โครงสร้าง (จำนวนคอลัมน์, aspect, caption band,
+เทป/สติกเกอร์/หางบับเบิล) ไม่ใช่แค่เปลี่ยนสี
 
 รายละเอียดสถาปัตยกรรม คำสั่ง และ gotcha ทั้งหมดอยู่ที่ [`../AGENTS.md`](../AGENTS.md)

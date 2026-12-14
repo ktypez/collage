@@ -251,24 +251,13 @@ test('compose reserves a caption band inside each card', () => {
 	assert.equal(captioned.contentH, plain.contentH + 66);
 });
 
-test('the roster is fifteen themes, with no studio and three wildcards', () => {
-	assert.equal(THEME_IDS.length, 15);
+test('the roster is twelve themes, with no studio and two wildcards', () => {
+	assert.equal(THEME_IDS.length, 12);
 	assert.ok(!('studio' in THEMES), 'studio was folded into nightshift/glitch');
-	for (const id of ['film', 'stickers', 'receipt', 'chat']) {
+	for (const id of ['stickers', 'chat']) {
 		assert.ok(THEME_IDS.includes(id), `${id} is registered`);
 	}
 	assert.equal(new Set(THEME_IDS).size, THEME_IDS.length);
-});
-
-test('the film roll is three narrow strips of numbered frames', () => {
-	const c = THEMES.film.canvas;
-	assert.equal(c.composition?.cols, 3, 'three strips side by side');
-	assert.equal(c.composition?.width, 1900, 'the trio of strips is centred on the desk');
-	assert.ok(c.sprockets && c.sprockets.width && c.sprockets.gap, 'sprocket holes down every strip edge');
-	assert.equal(c.cell.labelShape, 'plain');
-	assert.ok((c.cell.padBottom ?? 0) >= 40, 'room under the frame for the frame number');
-	assert.equal(c.cell.label, '{n}A');
-	assert.equal(c.cell.labelPerColumn, true, 'each strip counts from 01A again');
 });
 
 test('compose can lay a single column out as one endless strip', () => {
@@ -279,16 +268,11 @@ test('compose can lay a single column out as one endless strip', () => {
 	assert.equal(new Set(L.placements.map((p) => p.colIdx)).size, 1, 'everything stacks in one column');
 });
 
-test('the three chaotic themes each own a different mechanism', () => {
+test('the two wildcard themes each own a different mechanism', () => {
 	const stickers = THEMES.stickers.canvas.cell;
 	assert.ok(stickers.tape, 'stickers uses washi tape');
 	assert.ok(stickers.stickers?.glyphs.length >= 4, 'stickers stamps vector doodles');
 	assert.ok(stickers.tilt > 0, 'stickers tilts the cards');
-
-	const receipt = THEMES.receipt.canvas;
-	assert.equal(receipt.paper?.zigzag, true, 'receipt tears off the roll');
-	assert.equal(receipt.cell.borderStyle, 'dashed');
-	assert.equal(receipt.footer?.barcode, true);
 
 	const chat = THEMES.chat.canvas.cell;
 	assert.equal(chat.tail, 'alternate', 'chat draws speech-bubble tails');
@@ -303,7 +287,9 @@ test('themes differ structurally, not only by palette', () => {
 	assert.ok([...colCounts].every((n) => n >= 3), 'every sheet is at least three columns');
 	assert.ok(colCounts.has(3), 'the trio of columns is the smallest grid used');
 	assert.ok(comps.some((c) => c.aspect), 'some themes cover-crop to a fixed aspect');
-	assert.ok(comps.some((c) => c.lead), 'one theme leads with a masthead photo');
-	assert.ok(comps.some((c) => c.width), 'one theme prints on a narrow paper strip');
-	assert.ok(THEME_IDS.filter((id) => THEMES[id].canvas.cell.caption).length >= 3, 'caption bands are not a one-off');
+	// cell-level structures differ: sticker bombs tilt, chat bubbles alternate,
+	// and two themes carry caption bands under their photos
+	assert.ok(THEME_IDS.some((id) => THEMES[id].canvas.cell.tape), 'washi tape is a stickers-only structure');
+	assert.ok(THEME_IDS.some((id) => THEMES[id].canvas.cell.tail), 'speech-bubble tails are a chat-only structure');
+	assert.ok(THEME_IDS.filter((id) => THEMES[id].canvas.cell.caption).length >= 2, 'caption bands exist across themes');
 });

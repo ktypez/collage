@@ -7,7 +7,7 @@
    ============================================================================= */
 
 export type DayPreset = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
-export const THEME_IDS = ['7days', 'claude', 'lumen', 'post', 'fieldguide', 'mochi', 'nightshift', 'glitch', 'anime', 'tape', 'press', 'film', 'stickers', 'receipt', 'chat'] as const;
+export const THEME_IDS = ['7days', 'claude', 'lumen', 'post', 'fieldguide', 'mochi', 'nightshift', 'glitch', 'anime', 'tape', 'stickers', 'chat'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
 export const DAY_PRESETS: Record<DayPreset, [string, string, string]> = {
@@ -687,99 +687,6 @@ export const THEMES = {
 			composition: { cols: 3, gutter: 48 },
 		},
 	},
-	press: {
-		id: 'press',
-		name: 'PRESS',
-		dot: '#1a1a1a',
-		ui: {
-			heroMeta: 'PRESS // EDITORIAL',
-			genIdle: '> SET TYPE',
-			genReady: '> PRINTED',
-			genHint: '// ink on newsprint',
-			outputTitle: 'PRESS · READY',
-			outputTag: 'PRINT',
-			uploadText: 'เลือกรูปสำหรับหน้าหนังสือพิมพ์',
-			logIntro: '$ press.print --ready',
-		},
-		canvas: {
-			bg: '#f4efe6',
-			cell: {
-				border: '#1a1a1a', width: 2, rounded: 0, bg: '#faf7f0', shadow: 0,
-				cropMarks: { color: '#1a1a1a', size: 24, width: 3, inset: 10 },
-				label: 'NO.{n}', labelSize: 26,
-				caption: true, captionH: 70, captionFont: 'mono', captionColor: '#1a1a1a',
-				captionAlign: 'left', captionRule: true, captionRuleColor: '#1a1a1a',
-			},
-			header: {
-				kicker: 'VOL. 01 · EDITION', kickerFont: 'mono', kickerColor: '#5a5a5a', kickerSize: 20,
-				text: '', color: '#1a1a1a', font: 'serif', size: 48, pad: 60, glow: false,
-				align: 'left', margin: 120, ink: '#1a1a1a',
-				stripe: '#1a1a1a', stripeHeight: 3, stripePos: 'top',
-			},
-			overlay: 'none',
-			photoFx: 'saturate(0.85) brightness(0.96)',
-			chrome: {
-				frame: { inset: 24, color: '#1a1a1a', width: 3, opacity: 0.85, rounded: 0 },
-			},
-			// front page: a full-bleed masthead photo, then a two-column broadsheet
-			composition: { cols: 3, lead: 'full', leadAspect: 2.5, gutter: 40 },
-			footer: {
-				text: 'VOL. 01 - PRINTED IN BANGKOK', color: '#1a1a1a', size: 24,
-				font: 'mono', align: 'center', rule: true, ruleColor: '#1a1a1a',
-			},
-		},
-	},
-	film: {
-		id: 'film',
-		name: 'FILM ROLL',
-		dot: '#e0a25a',
-		ui: {
-			heroMeta: 'FILM ROLL // 35MM',
-			genIdle: '> WIND THE ROLL',
-			genReady: '> DEVELOPED',
-			genHint: '// two strips, numbered frames, honest grain',
-			outputTitle: 'FILM ROLL · READY',
-			outputTag: '35MM',
-			uploadText: 'เลือกเฟรมสำหรับฟิล์มม้วนนี้',
-			logIntro: '$ film.wind --35mm',
-		},
-		canvas: {
-			bg: { gradient: ['#14110d', '#0b0a08'], vertical: true },
-			// faint horizontal grain, like the edge of a light-leaked frame
-			pattern: { kind: 'lines', color: '#f1e7d2', size: 9, opacity: 0.03 },
-			sprockets: {
-				width: 22, height: 28, gap: 18, inset: 9,
-				color: '#f4ecdd', opacity: 0.85, rounded: 4, start: 24,
-			},
-			cell: {
-				bg: '#1b1712', rounded: 2, shadow: 0.5,
-				// thick dark margin so the photo sits inside the frame, plus room
-				// under it for the printed frame number
-				pad: 40, padBottom: 46,
-				label: '{n}A', labelColor: '#ffa14a', labelBg: 'rgba(0,0,0,0)', labelShape: 'plain',
-				labelSize: 26, labelHeight: 34, labelPad: 0,
-				labelPosition: 'bottom-center', labelInset: 0, labelRounded: 0,
-				// two strips on one sheet, so each strip counts from 01A again
-				labelPerColumn: true,
-			},
-			header: {
-				text: '', color: '#f1e7d2', font: 'mono', size: 44, pad: 56, glow: false,
-				nameSize: 96, dateSize: 30,
-				kicker: 'KODAK 400 · 35MM', kickerFont: 'mono', kickerColor: '#c8a06a', kickerSize: 22,
-				align: 'left', margin: 276, ink: '#f1e7d2',
-			},
-			overlay: 'none',
-			photoFx: 'saturate(1.05) brightness(0.98)',
-			chrome: {},
-			// two cut strips side by side; each carries its own sprocket ladders,
-			// so the sheet stays roughly square instead of one endless roll
-			composition: { cols: 3, aspect: 1.5, gutter: 20, width: 1900 },
-			footer: {
-				text: 'KODAK 400  ·  24 EXP  ·  DO NOT X-RAY', color: '#c8a06a', size: 24,
-				font: 'mono', align: 'center', rule: true, ruleColor: '#3a3026',
-			},
-		},
-	},
 	stickers: {
 		id: 'stickers',
 		name: 'STICKER BOMB',
@@ -825,46 +732,6 @@ export const THEMES = {
 			},
 			photoFx: 'saturate(1.15) contrast(1.04)',
 			composition: { cols: 3, gutter: 56 },
-		},
-	},
-	receipt: {
-		id: 'receipt',
-		name: 'RECEIPT',
-		dot: '#c9c4b4',
-		ui: {
-			heroMeta: 'RECEIPT // THERMAL PAPER',
-			genIdle: '> SCAN ITEMS',
-			genReady: '> PRINTED',
-			genHint: '// thermal paper, dashed lines, one barcode',
-			outputTitle: 'RECEIPT · PRINTED',
-			outputTag: 'PAID',
-			uploadText: 'สแกนรูปเข้าตะกร้า',
-			logIntro: '$ receipt.print --total',
-		},
-		canvas: {
-			bg: '#23201c',
-			pattern: { kind: 'lines', color: '#2f2a23', size: 28, opacity: 0.6 },
-			paper: { width: 1560, color: '#fffdf3', shadow: 0.55, zigzag: true },
-			cell: {
-				border: '#b9b3a2', width: 2, borderStyle: 'dashed', rounded: 0, bg: '#fffdf3',
-				label: 'ITEM {n}', caption: true, captionH: 56,
-				captionFont: 'mono', captionColor: '#3a352d',
-				captionAlign: 'left', captionRule: true, captionRuleColor: '#b9b3a2',
-			},
-			header: {
-				text: '', color: '#3a352d', font: 'mono', size: 40, pad: 76, glow: false,
-				nameSize: 52, dateSize: 26,
-				kicker: '*** SELF CHECKOUT ***', kickerFont: 'mono', kickerColor: '#3a352d', kickerSize: 24,
-				align: 'center', ink: '#3a352d', margin: 120,
-				stripe: '#3a352d', stripeHeight: 3, stripePos: 'top',
-			},
-			photoFx: 'saturate(0.9) brightness(1.02)',
-			composition: { cols: 3, aspect: 1, gutter: 26, width: 1500 },
-			footer: {
-				text: 'ขอบคุณที่อุดหนุน  //  TOTAL: 6 ITEMS', color: '#3a352d', size: 26,
-				font: 'mono', align: 'center', rule: true, ruleColor: '#3a352d',
-				barcode: true, barcodeColor: '#3a352d',
-			},
 		},
 	},
 	chat: {
@@ -919,10 +786,7 @@ export const THEME_LABELS: Record<ThemeId, string> = {
 	glitch: 'GLITCH',
 	anime: 'ANIME',
 	tape: 'WASHI',
-	press: 'PRESS',
-	film: 'FILM ROLL',
 	stickers: 'STICKERS',
-	receipt: 'RECEIPT',
 	chat: 'CHAT',
 };
 
@@ -938,10 +802,7 @@ export const THEME_SUBS: Record<ThemeId, string> = {
 	glitch: 'meme',
 	anime: 'manga',
 	tape: 'washi',
-	press: 'print',
-	film: 'analog',
 	stickers: 'chaos',
-	receipt: 'thermal',
 	chat: 'bubbles',
 };
 
@@ -957,10 +818,7 @@ export const THEME_PREVIEW: Record<ThemeId, string> = {
 	glitch: 'pv-glitch.jpg',
 	anime: 'pv-anime.jpg',
 	tape: 'pv-tape.jpg',
-	press: 'pv-press.jpg',
-	film: 'pv-film.jpg',
 	stickers: 'pv-stickers.jpg',
-	receipt: 'pv-receipt.jpg',
 	chat: 'pv-chat.jpg',
 };
 
