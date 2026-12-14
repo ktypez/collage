@@ -214,7 +214,14 @@
 					text: plan.length > 1 ? `กำลังสร้างภาพ... (ใบที่ ${s + 1}/${plan.length})` : 'กำลังสร้างภาพ...',
 					kind: 'loading',
 				};
-				const canvas = await renderCollage(images.slice(offset, offset + plan[s]), { name: name.trim(), date, preset, theme });
+				const canvas = await renderCollage(images.slice(offset, offset + plan[s]), {
+					name: name.trim(),
+					date,
+					preset,
+					theme,
+					sheetIndex: s + 1,
+					sheetTotal: plan.length,
+				});
 				offset += plan[s];
 				const blob = await canvasToBlob(canvas);
 				const localUrl = URL.createObjectURL(blob);
