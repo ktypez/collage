@@ -18,8 +18,8 @@ import {
 import {
 	THEMES, DAY_PRESETS, DAYS, DAY_SHORT,
 	type DayPreset, type ThemeId, type ThemeManifest,
-	type FooterStyle, type PaperStyle, type PatternStyle,
-	type StickerGlyph, type StickerStyle, type TapeStyle, type SprocketStyle,
+	type FooterStyle, type PatternStyle,
+	type StickerGlyph, type StickerStyle, type TapeStyle,
 } from './themes';
 
 type FontKind = 'display' | 'serif' | 'mono' | 'sans';
@@ -516,37 +516,6 @@ function drawPattern(ctx: CanvasRenderingContext2D, p: PatternStyle, w: number, 
 	ctx.restore();
 }
 
-/** A narrow paper strip over the backdrop, with a torn bottom edge. */
-function drawPaper(ctx: CanvasRenderingContext2D, paper: PaperStyle, w: number, h: number) {
-	const pw = Math.min(w, paper.width ?? 1560);
-	const x = (w - pw) / 2;
-	const tooth = 26;
-	ctx.save();
-	ctx.shadowColor = `rgba(0,0,0,${paper.shadow ?? 0.35})`;
-	ctx.shadowBlur = 48;
-	ctx.shadowOffsetY = 14;
-	ctx.beginPath();
-	ctx.moveTo(x, 0);
-	if (paper.zigzag) {
-		const low = h - tooth;
-		ctx.lineTo(x, low);
-		for (let px = x; px <= x + pw - tooth / 2; px += tooth) {
-			ctx.lineTo(px + tooth / 2, h);
-			ctx.lineTo(px + tooth, low);
-		}
-		ctx.lineTo(x + pw, low);
-		ctx.lineTo(x + pw, 0);
-	} else {
-		ctx.lineTo(x, h);
-		ctx.lineTo(x + pw, h);
-		ctx.lineTo(x + pw, 0);
-	}
-	ctx.closePath();
-	ctx.fillStyle = paper.color;
-	ctx.fill();
-	ctx.restore();
-}
-
 /** Two strips of washi tape holding the card's top corners down. */
 function drawTape(ctx: CanvasRenderingContext2D, card: CardBox, tape: TapeStyle, i: number) {
 	const tw = Math.max(90, card.w * (tape.widthRatio ?? 0.32));
@@ -703,31 +672,6 @@ function drawSticker(ctx: CanvasRenderingContext2D, card: CardBox, style: Sticke
 	ctx.fillStyle = '#ffffff';
 	ctx.fill();
 	drawGlyph(ctx, glyph, size, fill, ink);
-	ctx.restore();
-}
-
-/** Sprocket holes down both sides of a strip, spaced off a single ladder so the
- *  holes stay even across frame borders (film roll). */
-function drawSprockets(
-	ctx: CanvasRenderingContext2D,
-	s: SprocketStyle,
-	box: { x: number; w: number },
-	top: number,
-	bottom: number,
-) {
-	const hw = s.width ?? 22;
-	const hh = s.height ?? 28;
-	const gap = s.gap ?? 18;
-	const inset = s.inset ?? 9;
-	const color = s.color ?? '#f4ecdd';
-	const step = hh + gap;
-	const start = top + (s.start ?? 24);
-	ctx.save();
-	ctx.globalAlpha = s.opacity ?? 0.9;
-	for (let y = start; y + hh <= bottom; y += step) {
-		fillRoundRect(ctx, box.x + inset, y, hw, hh, s.rounded ?? 4, color);
-		fillRoundRect(ctx, box.x + box.w - inset - hw, y, hw, hh, s.rounded ?? 4, color);
-	}
 	ctx.restore();
 }
 
@@ -1022,9 +966,6 @@ async function renderThemed(
 
 	// Paper texture: cheap repeating geometry, drawn under everything else.
 	if (c.pattern) drawPattern(ctx, c.pattern, W, H);
-
-	// A narrow paper strip (thermal receipt) laid on the desk before any type.
-	if (c.paper) drawPaper(ctx, c.paper, W, H);
 
 	// Dithered pixel-art texture: cover-fitted, nearest-neighbour scaled (so the
 	// pixels stay hard), then faded into the paper towards the top. Drawn before
@@ -1432,17 +1373,7 @@ async function renderThemed(
 		});
 	}
 
-	// 35mm sprocket holes: one ladder down each side of every strip, so a sheet
-	// of two strips shows four ladders (outer edges + the pair facing the gutter)
-	if (c.sprockets) {
-		const strips = new Map<number, number>();
-		for (const card of cards) if (!strips.has(card.x)) strips.set(card.x, card.w);
-		const top = L.contentY - 16;
-		const bottom = L.totalH - 24;
-		for (const [x, w] of strips) drawSprockets(ctx, c.sprockets, { x, w }, top, bottom);
-	}
-
-	// caption band (press / field guide / receipt): label text under the photo
+	// caption band: label text under the photo (e.g. post cards, nightshift)
 	if (cell.caption) {
 		const ch = captionH || Math.round((cell.labelSize ?? 24) * 2.2);
 		const size = Math.max(16, Math.round(ch * 0.38));
@@ -1525,47 +1456,27 @@ async function renderThemed(
 		});
 	});
 
-	// chrome: frame + film perforations
+	// chrome: outer frame
 	const ch = c.chrome;
-	if (ch) {
-		if (ch.frame) {
-			const f = ch.frame;
-			const inset = f.inset ?? 24;
-			ctx.save();
-			ctx.globalAlpha = f.opacity ?? 1;
-			const frameColor = manifest.id === '7days' && presetStops ? presetStops[1] : f.color;
-			const fw = (f.width || 2) + (manifest.id === '7days' ? 1 : 0);
-			if (f.style === 'dashed') ctx.setLineDash([fw * 5, fw * 3]);
-			else if (f.style === 'dotted') ctx.setLineDash([0.1, fw * 2.4]);
-			strokeRoundRect(ctx, inset, inset, W - inset * 2, H - inset * 2, f.rounded ?? 0, frameColor, fw);
-			ctx.restore();
-		}
-		if (ch.filmPerforations) {
-			const p = ch.filmPerforations;
-			const holeW = p.width || 30;
-			const holeH = p.height || 48;
-			const pad = p.pad ?? 24;
-			const gap = p.gap || 150;
-			const color = p.color || '#f2ead8';
-			ctx.save();
-			ctx.globalAlpha = p.opacity ?? 0.72;
-			for (let y = Math.round(p.start ?? 72); y < H - holeH; y += gap) {
-				fillRoundRect(ctx, pad, y, holeW, holeH, p.rounded ?? 4, color);
-				fillRoundRect(ctx, W - pad - holeW, y, holeW, holeH, p.rounded ?? 4, color);
-			}
-			ctx.restore();
-		}
+	if (ch && ch.frame) {
+		const f = ch.frame;
+		const inset = f.inset ?? 24;
+		ctx.save();
+		ctx.globalAlpha = f.opacity ?? 1;
+		const frameColor = manifest.id === '7days' && presetStops ? presetStops[1] : f.color;
+		const fw = (f.width || 2) + (manifest.id === '7days' ? 1 : 0);
+		if (f.style === 'dashed') ctx.setLineDash([fw * 5, fw * 3]);
+		else if (f.style === 'dotted') ctx.setLineDash([0.1, fw * 2.4]);
+		strokeRoundRect(ctx, inset, inset, W - inset * 2, H - inset * 2, f.rounded ?? 0, frameColor, fw);
+		ctx.restore();
 	}
 
-	// printed footer band (receipt cut-off, newspaper colophon, read receipt)
+	// printed footer band (read receipt)
 	if (c.footer) {
-		const paperW = c.paper ? Math.min(W, c.paper.width ?? 1560) : 0;
-		const stripW = !c.paper && comp.width ? Math.min(W, comp.width) : 0;
-		const box = c.paper
-			? { x: Math.round((W - paperW) / 2) + pad, w: paperW - pad * 2 }
-			: stripW
-				? { x: Math.round((W - stripW) / 2) + PS, w: stripW - PS * 2 }
-				: { x: PS, w: W - PS * 2 };
+		const stripW = comp.width ? Math.min(W, comp.width) : 0;
+		const box = stripW
+			? { x: Math.round((W - stripW) / 2) + PS, w: stripW - PS * 2 }
+			: { x: PS, w: W - PS * 2 };
 		drawFooter(ctx, c.footer, box, L.totalH, footerH);
 	}
 

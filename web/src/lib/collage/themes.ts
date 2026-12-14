@@ -108,32 +108,6 @@ export interface PatternStyle {
 	opacity?: number;
 }
 
-/** A narrow sheet of paper laid over the desk (thermal receipt, sticker card). */
-export interface PaperStyle {
-	/** Width in sheet pixels. Defaults to 1560. */
-	width?: number;
-	color: string;
-	/** Drop-shadow strength behind the paper. Defaults to 0.35. */
-	shadow?: number;
-	/** Torn zig-zag bottom edge. */
-	zigzag?: boolean;
-}
-
-/** 35mm sprocket holes running down both sides of a narrow strip. */
-export interface SprocketStyle {
-	width?: number;
-	height?: number;
-	/** Vertical space between two holes. */
-	gap?: number;
-	/** Distance from the strip edge to the holes. */
-	inset?: number;
-	color?: string;
-	opacity?: number;
-	rounded?: number;
-	/** Offset of the first hole from the top of the strip. */
-	start?: number;
-}
-
 /** Printed matter at the foot of the sheet (receipt cut-off, chat read receipt). */
 export interface FooterStyle {
 	text?: string;
@@ -258,10 +232,6 @@ export interface Chrome {
 		rounded?: number;
 		style?: 'solid' | 'dashed' | 'dotted';
 	};
-	filmPerforations?: {
-		width?: number; height?: number; pad?: number; gap?: number; start?: number;
-		color?: string; opacity?: number; rounded?: number;
-	};
 }
 
 /** A dithered pixel-art texture drawn behind the sheet (the data-ledger look). */
@@ -294,10 +264,6 @@ export interface ThemeManifest {
 		bg: string | { gradient: string[]; vertical?: boolean };
 		/** Paper texture behind the cards. */
 		pattern?: PatternStyle;
-		/** A narrow paper sheet laid over the backdrop (receipt, sticker card). */
-		paper?: PaperStyle;
-		/** Sprocket holes down both sides of a narrow composition strip (film roll). */
-		sprockets?: SprocketStyle;
 		cell: CellManifest;
 		header: HeaderManifest;
 		dayStrip?: DayStrip;
