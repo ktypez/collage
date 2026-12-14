@@ -35,13 +35,13 @@ test('planSheetCounts judges fullness by sheet height, not photo count', () => {
 	const opts = { headerH: HEADER_H, cols: 3, fill: true };
 	const rep = (w, h, n) => Array.from({ length: n }, () => ({ w, h }));
 	// nine wide landscapes stand only ~1695px tall: one sheet holds them all
-	assert.deepEqual(planSheetCounts(rep(1920, 1080, 9), opts), [9]);
+	assert.deepEqual(planSheetCounts(rep(1152, 648, 9), opts), [9]);
 	// no count cap anymore: twelve landscapes mosaic-split by height into two sheets
-	assert.deepEqual(planSheetCounts(rep(1920, 1080, 12), opts), [6, 6]);
+	assert.deepEqual(planSheetCounts(rep(1152, 648, 12), opts), [6, 6]);
 	// nine tall portraits stand ~3795px: under the 3840px (9:16) cap they
 	// still fit a single sheet, and only a longer portrait run splits
-	assert.deepEqual(planSheetCounts(rep(1080, 1920, 9), opts), [9]);
-	const portraits = rep(1080, 1920, 20);
+	assert.deepEqual(planSheetCounts(rep(648, 1152, 9), opts), [9]);
+	const portraits = rep(648, 1152, 20);
 	const plan = planSheetCounts(portraits, opts);
 	assert.deepEqual(plan, [10, 10]);
 	let at = 0;
@@ -51,9 +51,9 @@ test('planSheetCounts judges fullness by sheet height, not photo count', () => {
 		at += count;
 	}
 	// fixed-aspect composition: height depends only on count, 10 fits one sheet
-	assert.deepEqual(planSheetCounts(rep(1080, 1920, 10), { ...opts, aspect: 4 / 5 }), [10]);
+	assert.deepEqual(planSheetCounts(rep(648, 1152, 10), { ...opts, aspect: 4 / 5 }), [10]);
 	// an explicit count limit still works when a caller asks for one
-	assert.deepEqual(planSheetCounts(rep(1920, 1080, 12), opts, { maxImages: 9 }), [6, 6]);
+	assert.deepEqual(planSheetCounts(rep(1152, 648, 12), opts, { maxImages: 9 }), [6, 6]);
 	assert.deepEqual(planSheetCounts([], opts), []);
 });
 
