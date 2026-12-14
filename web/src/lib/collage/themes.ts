@@ -460,7 +460,7 @@ export const THEMES = {
 			},
 			overlay: 'none',
 			photoFx: 'none',
-			composition: { cols: 2, gutter: 56 },
+			composition: { cols: 3, gutter: 48 },
 		},
 	},
 	fieldguide: {
@@ -500,7 +500,7 @@ export const THEMES = {
 			// dithered pixel-art meadow behind the notebook, bled in from data-ledger
 			backdrop: { src: '/textures/dither-day.png', opacity: 0.45, position: 'bottom', fade: true },
 			// notebook spreads: two columns, numbered caption band under each photo
-			composition: { cols: 2, gutter: 56 },
+			composition: { cols: 3, gutter: 48 },
 		},
 	},
 	mochi: {
@@ -535,7 +535,7 @@ export const THEMES = {
 			overlay: 'none',
 			photoFx: 'saturate(1.02) brightness(1.02)',
 			chrome: {},
-			composition: { cols: 2, gutter: 56 },
+			composition: { cols: 3, gutter: 48 },
 		},
 	},
 	nightshift: {
@@ -573,7 +573,7 @@ export const THEMES = {
 			chrome: {
 				frame: { inset: 26, color: '#3a3935', width: 1, opacity: 0.9, rounded: 18 },
 			},
-			composition: { cols: 2, gutter: 56 },
+			composition: { cols: 3, gutter: 48 },
 		},
 	},
 	glitch: {
@@ -607,7 +607,7 @@ export const THEMES = {
 				stripe: '#ff2b6d', stripeHeight: 12, stripePos: 'top',
 			},
 			photoFx: 'saturate(1.18) brightness(1.03)',
-			composition: { cols: 2, gutter: 64 },
+			composition: { cols: 3, gutter: 52 },
 		},
 	},
 	anime: {
@@ -645,7 +645,7 @@ export const THEMES = {
 			// the photo edges feel crowded.
 			chrome: {},
 			// manga page: fixed portrait panels on white gutters
-			composition: { cols: 2, aspect: 4 / 5, gutter: 30 },
+			composition: { cols: 3, aspect: 4 / 5, gutter: 26 },
 		},
 	},
 	tape: {
@@ -684,7 +684,7 @@ export const THEMES = {
 			chrome: {
 				frame: { inset: 22, color: '#7a9e7e', width: 1, opacity: 0.42, rounded: 10 },
 			},
-			composition: { cols: 2, gutter: 60 },
+			composition: { cols: 3, gutter: 48 },
 		},
 	},
 	press: {
@@ -722,7 +722,7 @@ export const THEMES = {
 				frame: { inset: 24, color: '#1a1a1a', width: 3, opacity: 0.85, rounded: 0 },
 			},
 			// front page: a full-bleed masthead photo, then a two-column broadsheet
-			composition: { cols: 2, lead: 'full', leadAspect: 2.5, gutter: 48 },
+			composition: { cols: 3, lead: 'full', leadAspect: 2.5, gutter: 40 },
 			footer: {
 				text: 'VOL. 01 - PRINTED IN BANGKOK', color: '#1a1a1a', size: 24,
 				font: 'mono', align: 'center', rule: true, ruleColor: '#1a1a1a',
@@ -773,7 +773,7 @@ export const THEMES = {
 			chrome: {},
 			// two cut strips side by side; each carries its own sprocket ladders,
 			// so the sheet stays roughly square instead of one endless roll
-			composition: { cols: 2, aspect: 1.5, gutter: 26, width: 1800 },
+			composition: { cols: 3, aspect: 1.5, gutter: 20, width: 1900 },
 			footer: {
 				text: 'KODAK 400  ·  24 EXP  ·  DO NOT X-RAY', color: '#c8a06a', size: 24,
 				font: 'mono', align: 'center', rule: true, ruleColor: '#3a3026',
@@ -859,7 +859,7 @@ export const THEMES = {
 				stripe: '#3a352d', stripeHeight: 3, stripePos: 'top',
 			},
 			photoFx: 'saturate(0.9) brightness(1.02)',
-			composition: { cols: 2, aspect: 1, gutter: 34, width: 1400 },
+			composition: { cols: 3, aspect: 1, gutter: 26, width: 1500 },
 			footer: {
 				text: 'ขอบคุณที่อุดหนุน  //  TOTAL: 6 ITEMS', color: '#3a352d', size: 26,
 				font: 'mono', align: 'center', rule: true, ruleColor: '#3a352d',
@@ -898,7 +898,7 @@ export const THEMES = {
 				stripe: '#4b7a5c', stripeHeight: 10, stripePos: 'top',
 			},
 			photoFx: 'none',
-			composition: { cols: 2, gutter: 44 },
+			composition: { cols: 3, gutter: 44 },
 			footer: {
 				text: 'อ่านแล้ว  2 ชม.', color: '#4b7a5c', size: 26, font: 'mono',
 				align: 'right', rule: true, ruleColor: '#c9d3dc',

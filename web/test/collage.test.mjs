@@ -184,7 +184,7 @@ test('theme registry has unique ids matching its manifest keys', () => {
  
 test('Anime draws fixed manga panels instead of a second inset frame', () => {
 	assert.deepEqual(THEMES.anime.canvas.chrome, {});
-	assert.equal(THEMES.anime.canvas.composition.cols, 2);
+	assert.equal(THEMES.anime.canvas.composition.cols, 3);
 	assert.equal(THEMES.anime.canvas.composition.aspect, 4 / 5);
 	assert.equal(THEMES.anime.canvas.cell.border, '#1c1c1c');
 });
@@ -260,10 +260,10 @@ test('the roster is fifteen themes, with no studio and three wildcards', () => {
 	assert.equal(new Set(THEME_IDS).size, THEME_IDS.length);
 });
 
-test('the film roll is two narrow strips of numbered frames', () => {
+test('the film roll is three narrow strips of numbered frames', () => {
 	const c = THEMES.film.canvas;
-	assert.equal(c.composition?.cols, 2, 'two strips side by side, so the sheet stays square');
-	assert.equal(c.composition?.width, 1800, 'the pair of strips is centred on the desk');
+	assert.equal(c.composition?.cols, 3, 'three strips side by side');
+	assert.equal(c.composition?.width, 1900, 'the trio of strips is centred on the desk');
 	assert.ok(c.sprockets && c.sprockets.width && c.sprockets.gap, 'sprocket holes down every strip edge');
 	assert.equal(c.cell.labelShape, 'plain');
 	assert.ok((c.cell.padBottom ?? 0) >= 40, 'room under the frame for the frame number');
@@ -296,9 +296,12 @@ test('the three chaotic themes each own a different mechanism', () => {
 });
 
 test('themes differ structurally, not only by palette', () => {
+	// themes without an explicit composition fall back to the masonry default of 3 columns
+	const colOf = (id) => THEMES[id].canvas.composition?.cols ?? 3;
 	const comps = THEME_IDS.map((id) => THEMES[id].canvas.composition ?? {});
-	const colCounts = new Set(comps.map((c) => c.cols));
-	assert.ok(colCounts.has(2) && colCounts.has(3), 'both two- and three-column sheets exist');
+	const colCounts = new Set(THEME_IDS.map(colOf));
+	assert.ok([...colCounts].every((n) => n >= 3), 'every sheet is at least three columns');
+	assert.ok(colCounts.has(3), 'the trio of columns is the smallest grid used');
 	assert.ok(comps.some((c) => c.aspect), 'some themes cover-crop to a fixed aspect');
 	assert.ok(comps.some((c) => c.lead), 'one theme leads with a masthead photo');
 	assert.ok(comps.some((c) => c.width), 'one theme prints on a narrow paper strip');
