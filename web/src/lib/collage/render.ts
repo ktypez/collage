@@ -926,17 +926,34 @@ function composeOptsFor(manifest: ThemeManifest, name?: string): ComposeOpts {
 		pad: cell.pad,
 		padBottom: cell.padBottom,
 		captionH: cell.caption ? (cell.captionH ?? Math.round((cell.labelSize ?? 24) * 2.2)) : 0,
+		fill: comp.fill ?? true,
 	};
 }
 
 /**
+ * Sizes fed to `compose`. Masonry measures the original dimensions (the
+ * geometry ratios are unchanged either way), but justified fill must never
+ * display a photo larger than its decoded bitmap — so in fill mode the
+ * sizes are the bitmap's own, which caps every placement at source pixels.
+ */
+function composeSizes(photos: LoadedPhoto[], fill: boolean): Array<{ w: number; h: number }> {
+	return photos.map((p) => {
+		if (fill && p.source) {
+			const s = sourceSize(p.source);
+			if (s.w > 0 && s.h > 0) return s;
+		}
+		return { w: p.width, h: p.height };
+	});
+}
+
+/**
  * How the photos split across generated sheets (photo count per sheet, in
- * order) when rendered with `manifest`: at most 9 per sheet and at most
- * `SHEET_MAX_HEIGHT`px tall, balanced by height. See `planSheetCounts`.
+ * order) when rendered with `manifest`: sheets balanced by height under the
+ * same justified geometry the renderer uses. See `planSheetCounts`.
  */
 export function planSheets(photos: LoadedPhoto[], manifest: ThemeManifest, name?: string): number[] {
-	const sizes = photos.map((p) => ({ w: p.width, h: p.height }));
-	return planSheetCounts(sizes, composeOptsFor(manifest, name));
+	const copts = composeOptsFor(manifest, name);
+	return planSheetCounts(composeSizes(photos, !!copts.fill), copts);
 }
 async function renderThemed(
 	photos: LoadedPhoto[],
@@ -948,7 +965,8 @@ async function renderThemed(
 	const c = manifest.canvas;
 	const cell = c.cell ?? {};
 
-	const sizes = photos.map((p) => ({ w: p.width, h: p.height }));
+	const copts = composeOptsFor(manifest, opts.name);
+	const sizes = composeSizes(photos, !!copts.fill);
 	const hasBoth = !!opts.name;
 	const hd = c.header ?? {};
 	const isV5Week = manifest.id === '7days' && !hd.presetHeader;
@@ -958,7 +976,7 @@ async function renderThemed(
 	const footerH = c.footer ? footerHeight(c.footer) : 0;
 	const cover = !!c.composition?.aspect;
 
-	const L = compose(sizes, composeOptsFor(manifest, opts.name));
+	const L = compose(sizes, copts);
 
 	const H = L.totalH + footerH;
 	const { canvas, ctx } = createSheet(W, H);
