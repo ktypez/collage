@@ -276,22 +276,25 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
 .studio-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
 .studio-title { font-family: var(--font-serif); font-weight: 400; font-size: 26px; letter-spacing: -0.01em; line-height: 1.1; }
 .studio-desc { font-size: 14px; color: var(--ink-soft); margin-top: 4px; }
-.grid-2 { display: grid; gap: 18px; grid-template-columns: 1fr; }
+.steps { display: flex; flex-direction: column; gap: 26px; }
 .panel { min-width: 0; }
-.section-label { margin-bottom: 12px; }
+.step-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.step-no {
+  font-family: var(--font-mono); font-weight: 700; font-size: 12px;
+  letter-spacing: .04em; color: var(--acc-ink); background: var(--acc-tint);
+  border: 1px solid var(--rule-2); min-width: 34px; height: 34px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px; box-shadow: var(--sh-sm);
+}
+.step-title {
+  font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--ink);
+}
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 640px) {
+  .field-row { grid-template-columns: 1fr; }
+}
 @media (min-width: 760px) {
-  /* Four-corner composition: photos top-left, details top-right, style
-     bottom-left, create bottom-right — both columns finish on the same line
-     instead of leaving a gap under the shorter one. */
-  .grid-2 {
-    grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
-    grid-template-areas: "photos details" "style action";
-    gap: 24px;
-  }
-  .panel-photos { grid-area: photos; }
-  .panel-style { grid-area: style; }
-  .panel-aside { grid-area: details; }
-  .panel-action { grid-area: action; align-self: end; }
   .studio { padding: 24px; }
 }
 @media (max-width: 420px) {
@@ -452,7 +455,7 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
 }
 
 /* ========== Actions / result / status ========== */
-.create-bar { margin-top: 14px; }
+.create-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .btn-primary { width: 100%; min-height: 52px; font-size: 16px; }
 .btn-primary.loading { opacity: .75; }
 .status { margin-top: 10px; font-size: 13.5px; font-weight: 600; }
