@@ -467,6 +467,9 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
 .result-title { font-family: var(--font-serif); font-weight: 400; font-size: 19px; letter-spacing: -0.01em; color: var(--ink); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
 .result-img { width: 100%; height: auto; border-radius: var(--r2); border: 1px solid var(--rule-2); box-shadow: var(--shadow-pop); display: block; background: var(--paper-2); }
 .result-download { margin-top: 12px; width: 100%; min-height: 50px; }
+.result-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.result-item { margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.result-item .result-download { margin-top: 0; }
 
 .footer {
   margin-top: 18px; padding-top: 14px;

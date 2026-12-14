@@ -63,6 +63,98 @@ export function cols(n: number): number {
 	return 3;
 }
 
+/** Per-sheet limits for {@link planSheetCounts}. */
+export interface SheetLimits {
+	/** Most photos on one sheet. Default {@link SHEET_MAX_IMAGES}. */
+	maxImages?: number;
+	/** Tallest acceptable sheet, as compose `totalH` at sheet width {@link W}. Default {@link SHEET_MAX_HEIGHT}. */
+	maxHeight?: number;
+}
+
+/** A sheet holds at most this many photos... */
+export const SHEET_MAX_IMAGES = 9;
+/** ...and grows at most this tall (px). Photo count alone cannot judge fullness:
+ *  nine 9:16 portraits stand 3795px tall at W=2160 where nine 16:9 landscapes
+ *  reach only 1695px, so the planner measures height with the real layout. */
+export const SHEET_MAX_HEIGHT = 2400;
+
+/**
+ * Partition photos (order preserved) into contiguous sheets that each hold at
+ * most `maxImages` photos and stand at most `maxHeight`px tall under `opts` —
+ * a lone photo may exceed the height cap when nothing can be done about it.
+ * Among valid partitions it picks the fewest sheets, then the lowest tallest
+ * sheet, so sheets end up similar in height rather than similar in count:
+ * portrait runs get fewer photos per sheet than landscape runs.
+ *
+ * Returns the photo count of each sheet, in order. Runs in O(n · maxImages)
+ * compose calls over cached slice heights; n is the upload cap (20).
+ */
+export function planSheetCounts(
+	sizes: Array<{ w: number; h: number }>,
+	opts: ComposeOpts,
+	limits: SheetLimits = {},
+): number[] {
+	const n = sizes.length;
+	if (n === 0) return [];
+	const maxImages = Math.max(1, limits.maxImages ?? SHEET_MAX_IMAGES);
+	const maxHeight = limits.maxHeight ?? SHEET_MAX_HEIGHT;
+
+	const sliceHeights = new Map<string, number>();
+	const heightOf = (from: number, to: number): number => {
+		const key = `${from}:${to}`;
+		let h = sliceHeights.get(key);
+		if (h === undefined) {
+			h = compose(sizes.slice(from, to), opts).totalH;
+			sliceHeights.set(key, h);
+		}
+		return h;
+	};
+
+	interface Best {
+		sheets: number;
+		maxH: number;
+		sumSq: number;
+		/** squared group sizes, only a tie-break (fixed-aspect sheets can tie on height) */
+		sumSqN: number;
+		prev: number;
+	}
+	const better = (a: Best, b: Best): boolean =>
+		a.sheets !== b.sheets
+			? a.sheets < b.sheets
+			: a.maxH !== b.maxH
+				? a.maxH < b.maxH
+				: a.sumSq !== b.sumSq
+					? a.sumSq < b.sumSq
+					: a.sumSqN < b.sumSqN;
+
+	const dp: Array<Best | null> = Array.from({ length: n + 1 }, () => null);
+	dp[0] = { sheets: 0, maxH: 0, sumSq: 0, sumSqN: 0, prev: -1 };
+	for (let i = 1; i <= n; i++) {
+		for (let j = Math.max(0, i - maxImages); j < i; j++) {
+			const prefix = dp[j];
+			if (!prefix) continue;
+			const h = heightOf(j, i);
+			if (i - j > 1 && h > maxHeight) continue;
+			const cand: Best = {
+				sheets: prefix.sheets + 1,
+				maxH: Math.max(prefix.maxH, h),
+				sumSq: prefix.sumSq + h * h,
+				sumSqN: prefix.sumSqN + (i - j) * (i - j),
+				prev: j,
+			};
+			if (!dp[i] || better(cand, dp[i] as Best)) dp[i] = cand;
+		}
+	}
+
+	const counts: number[] = [];
+	for (let i = n; i > 0; ) {
+		const b = dp[i] as Best;
+		counts.push(i - b.prev);
+		i = b.prev;
+	}
+	return counts.reverse();
+}
+
 export interface LayoutResult {
 	cardW: number;
 	iw: number;

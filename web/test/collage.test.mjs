@@ -12,6 +12,7 @@ import {
 	compose,
 	fmtDate,
 	masonry,
+	planSheetCounts,
 	parseColor,
 	parseCssGradient,
 	sheetScale,
@@ -28,6 +29,31 @@ test('cols never exceeds three columns', () => {
 	assert.equal(cols(3), 3);
 	assert.equal(cols(4), 3);
 	assert.equal(cols(20), 3);
+});
+
+test('planSheetCounts judges fullness by sheet height, not photo count', () => {
+	const opts = { headerH: HEADER_H, cols: 3 };
+	const rep = (w, h, n) => Array.from({ length: n }, () => ({ w, h }));
+	// nine wide landscapes stand only ~1695px tall: one sheet holds them all
+	assert.deepEqual(planSheetCounts(rep(1920, 1080, 9), opts), [9]);
+	// nine tall portraits would stand ~3795px: split until each sheet fits,
+	// and every sheet but a lone photo stays within the 2400px cap
+	const portraits = rep(1080, 1920, 9);
+	const plan = planSheetCounts(portraits, opts);
+	assert.equal(plan.reduce((a, b) => a + b, 0), 9);
+	assert.ok(plan.length >= 2, 'portrait run splits into several sheets');
+	let at = 0;
+	for (const count of plan) {
+		assert.ok(count >= 1 && count <= 9, 'sheet size within the count cap');
+		const h = compose(portraits.slice(at, at + count), opts).totalH;
+		assert.ok(count === 1 || h <= 2400, `sheet of ${count} portraits fits the height cap (was ${h})`);
+		at += count;
+	}
+	// twelve landscapes exceed the count cap, then balance by height (6+6)
+	assert.deepEqual(planSheetCounts(rep(1920, 1080, 12), opts), [6, 6]);
+	// fixed-aspect composition: height depends only on count, so 10 -> 5+5
+	assert.deepEqual(planSheetCounts(rep(1080, 1920, 10), { ...opts, aspect: 4 / 5 }), [5, 5]);
+	assert.deepEqual(planSheetCounts([], opts), []);
 });
 
 test('masonry keeps every image inside the canvas width', () => {

@@ -4,13 +4,12 @@
 	import Studio from '#lib/components/Studio.svelte';
 	import SharedButton from '@mcky/ui/button';
 
-	let result = $state<{ imageUrl: string; blob: Blob } | null>(null);
+	let result = $state<Array<{ imageUrl: string; blob: Blob }> | null>(null);
 
-	function download() {
-		if (!result) return;
+	function download(r: { imageUrl: string }, i: number) {
 		const a = document.createElement('a');
-		a.href = result.imageUrl;
-		a.download = `collage-${Date.now()}.jpg`;
+		a.href = r.imageUrl;
+		a.download = `collage-${Date.now()}-${i + 1}.jpg`;
 		document.body.appendChild(a);
 		a.click();
 		a.remove();
@@ -56,19 +55,25 @@
 	</header>
 
 	<!-- upload=false: the web flow renders and downloads locally, no server needed -->
-	<Studio onresult={(r) => (result = { imageUrl: r.imageUrl, blob: r.blob })} upload={false} />
+	<Studio onresult={(results) => (result = results.map((r) => ({ imageUrl: r.imageUrl, blob: r.blob })))} upload={false} />
 
-	{#if result}
+	{#if result?.length}
 		<section class="result-area card" in:fly={{ y: 16, duration: 320, opacity: 0.01 }} out:fade={{ duration: 140 }}>
 			<div class="result-title">
 				<span class="count-sticker"><span class="count-sticker-n">✓</span><span class="count-sticker-l">พร้อมแล้ว</span></span>
-				<span>ภาพคอลลาจพร้อมใช้งาน</span>
+				<span>{result.length > 1 ? `ภาพคอลลาจพร้อมใช้งาน (${result.length} ใบ)` : 'ภาพคอลลาจพร้อมใช้งาน'}</span>
 			</div>
-			<img class="result-img" src={result.imageUrl} alt="ภาพคอลลาจที่สร้างเสร็จ" />
-			<SharedButton type="button" variant="primary" class="btn btn-acc result-download" onclick={download}>
-				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-				ดาวน์โหลดรูป
-			</SharedButton>
+			<div class="result-grid">
+				{#each result as r, i (r.imageUrl)}
+					<figure class="result-item">
+						<img class="result-img" src={r.imageUrl} alt={result.length > 1 ? `ภาพคอลลาจใบที่ ${i + 1}` : 'ภาพคอลลาจที่สร้างเสร็จ'} />
+						<SharedButton type="button" variant="primary" class="btn btn-acc result-download" onclick={() => download(r, i)}>
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+							{result.length > 1 ? `ดาวน์โหลดใบที่ ${i + 1}` : 'ดาวน์โหลดรูป'}
+						</SharedButton>
+					</figure>
+				{/each}
+			</div>
 		</section>
 	{/if}
 

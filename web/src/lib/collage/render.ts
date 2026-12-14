@@ -13,7 +13,8 @@
 
 import {
 	W, HEADER_H, PS, PB, CP,
-	compose, fmtDate, makeGradient, toRgba, parseCssGradient, sheetScale,
+	compose, fmtDate, makeGradient, planSheetCounts, toRgba, parseCssGradient, sheetScale,
+	type ComposeOpts,
 } from './layout';
 import {
 	THEMES, DAY_PRESETS, DAYS, DAY_SHORT,
@@ -901,6 +902,42 @@ export async function makePreview(canvas: HTMLCanvasElement, width = PREVIEW_WID
 /* =============================================================================
    Manifest renderer — one pass for every theme
    ============================================================================= */
+
+/**
+ * Compose options for a manifest. Shared by the renderer and the sheet
+ * planner so both measure exactly the same geometry.
+ */
+function composeOptsFor(manifest: ThemeManifest, name?: string): ComposeOpts {
+	const c = manifest.canvas;
+	const cell = c.cell ?? {};
+	const hd = c.header ?? {};
+	// 7days V5: sticker chips sit below the name/date, so push the canvas down.
+	const isV5Week = manifest.id === '7days' && !hd.presetHeader;
+	const comp = c.composition ?? {};
+	return {
+		headerH: isV5Week ? HEADER_H + 90 : HEADER_H,
+		hasBoth: !!name,
+		cols: comp.cols,
+		aspect: comp.aspect,
+		gutter: comp.gutter,
+		width: comp.width,
+		lead: comp.lead,
+		leadAspect: comp.leadAspect,
+		pad: cell.pad,
+		padBottom: cell.padBottom,
+		captionH: cell.caption ? (cell.captionH ?? Math.round((cell.labelSize ?? 24) * 2.2)) : 0,
+	};
+}
+
+/**
+ * How the photos split across generated sheets (photo count per sheet, in
+ * order) when rendered with `manifest`: at most 9 per sheet and at most
+ * `SHEET_MAX_HEIGHT`px tall, balanced by height. See `planSheetCounts`.
+ */
+export function planSheets(photos: LoadedPhoto[], manifest: ThemeManifest, name?: string): number[] {
+	const sizes = photos.map((p) => ({ w: p.width, h: p.height }));
+	return planSheetCounts(sizes, composeOptsFor(manifest, name));
+}
 async function renderThemed(
 	photos: LoadedPhoto[],
 	opts: RenderOpts,
@@ -913,30 +950,15 @@ async function renderThemed(
 
 	const sizes = photos.map((p) => ({ w: p.width, h: p.height }));
 	const hasBoth = !!opts.name;
-	// 7days V5: sticker chips sit below the name/date, so push the canvas down.
 	const hd = c.header ?? {};
 	const isV5Week = manifest.id === '7days' && !hd.presetHeader;
-	const headerHForLayout = isV5Week ? HEADER_H + 90 : HEADER_H;
-
 	const comp = c.composition ?? {};
 	const pad = cell.pad ?? CP;
 	const captionH = cell.caption ? (cell.captionH ?? Math.round((cell.labelSize ?? 24) * 2.2)) : 0;
 	const footerH = c.footer ? footerHeight(c.footer) : 0;
-	const cover = !!comp.aspect;
+	const cover = !!c.composition?.aspect;
 
-	const L = compose(sizes, {
-		headerH: headerHForLayout,
-		hasBoth,
-		cols: comp.cols,
-		aspect: comp.aspect,
-		gutter: comp.gutter,
-		width: comp.width,
-		lead: comp.lead,
-		leadAspect: comp.leadAspect,
-		pad: cell.pad,
-		padBottom: cell.padBottom,
-		captionH,
-	});
+	const L = compose(sizes, composeOptsFor(manifest, opts.name));
 
 	const H = L.totalH + footerH;
 	const { canvas, ctx } = createSheet(W, H);
