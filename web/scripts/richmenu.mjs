@@ -42,11 +42,11 @@ const CHROME = process.env.CHROMIUM ?? 'chromium';
 const LIFF_ID = env('LIFF_ID') || env('PUBLIC_LIFF_ID') || '2010606328-7UnH1Yre';
 
 const CELLS = [
-	{ icon: 'collage', title: 'ส่งรูปงาน', sub: 'COLLAGE', uri: `https://liff.line.me/${LIFF_ID}` },
+	{ icon: 'collage', title: 'สร้างรูปภาพ', sub: 'COLLAGE', uri: `https://liff.line.me/${LIFF_ID}` },
 	{ icon: 'truck', title: 'บันทึกงาน', sub: 'TRUCK', uri: 'https://truck.mcky.space' },
 	{ icon: 'data', title: 'เปิดหน้าลูกค้า', sub: 'CLIENT DATA', uri: 'https://data.mcky.space' },
 	{ icon: 'rider', title: 'ไรเดอร์', sub: 'RIDER', uri: 'https://rider.ezzytransporter.com/' },
-	{ icon: 'portal', title: 'เปิดสมาชิก', sub: 'PORTAL', uri: 'https://me.mcky.space' },
+	{ icon: 'portal', title: 'See Driver', sub: 'DRIVER', uri: 'https://velvety-sherbet-7eabdb-st12.netlify.app' },
 ];
 
 const W = 2500;
@@ -239,7 +239,7 @@ function draw(texture) {
 		// sub kicker: sunflower ✳ + mono label
 		ctx.textBaseline = 'alphabetic';
 		ctx.textAlign = 'left';
-		ctx.font = '700 30px "JetBrains Mono", monospace';
+		ctx.font = '700 33px "JetBrains Mono", monospace';
 		const marker = '✳ ';
 		const mw = ctx.measureText(marker).width;
 		const tw = ctx.measureText(cell.sub).width;
@@ -251,11 +251,43 @@ function draw(texture) {
 		ctx.fillStyle = C.muted;
 		ctx.fillText(cell.sub, startX + mw, subY);
 
-		// title (serif)
+		// title (serif) — wrap into up to two lines if it doesn't fit
 		ctx.textAlign = 'center';
 		ctx.fillStyle = C.text;
-		ctx.font = '400 60px "Source Serif 4", "Noto Serif Thai", serif';
-		ctx.fillText(cell.title, bx + bw / 2, by + bh - 104);
+		const maxTitleW = bw - 44;
+		let titleSize = 66;
+		let titleLines;
+		const setTitleFont = () => {
+			ctx.font = '400 ' + titleSize + 'px "Source Serif 4", "Noto Serif Thai", serif';
+		};
+		const wrapTitle = () => {
+			const words = cell.title.split(' ');
+			const lines = [];
+			let line = '';
+			for (const w of words) {
+				const test = line ? line + ' ' + w : w;
+				if (ctx.measureText(test).width > maxTitleW && line) {
+					lines.push(line);
+					line = w;
+				} else {
+					line = test;
+				}
+			}
+			if (line) lines.push(line);
+			return lines;
+		};
+		setTitleFont();
+		titleLines = wrapTitle();
+		while (titleLines.length > 1 && titleSize > 40) {
+			titleSize -= 4;
+			setTitleFont();
+			titleLines = wrapTitle();
+		}
+		const titleBaseY = by + bh - 104;
+		const titleLineH = titleSize * 1.15;
+		titleLines.forEach((ln, idx) => {
+			ctx.fillText(ln, bx + bw / 2, titleBaseY - (titleLines.length - 1 - idx) * titleLineH);
+		});
 	});
 }
 
