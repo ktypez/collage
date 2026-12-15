@@ -34,7 +34,7 @@ test('cols never exceeds three columns', () => {
 test('planSheetCounts judges fullness by sheet height, not photo count', () => {
 	const opts = { headerH: HEADER_H, cols: 3, fill: true };
 	const rep = (w, h, n) => Array.from({ length: n }, () => ({ w, h }));
-	// nine wide landscapes stand only ~1695px tall: one sheet holds them all
+	// nine wide landscapes fit one sheet at a uniform scale of 0.79
 	assert.deepEqual(planSheetCounts(rep(1152, 648, 9), opts), [9]);
 	// no count cap anymore: twelve landscapes mosaic-split by height into two sheets
 	assert.deepEqual(planSheetCounts(rep(1152, 648, 12), opts), [6, 6]);
@@ -43,21 +43,22 @@ test('planSheetCounts judges fullness by sheet height, not photo count', () => {
 	assert.deepEqual(planSheetCounts(rep(648, 1152, 9), opts), [9]);
 	const portraits = rep(648, 1152, 20);
 	const plan = planSheetCounts(portraits, opts);
-	assert.deepEqual(plan, [10, 10]);
+	assert.deepEqual(plan, [6, 7, 7]);
 	let at = 0;
 	for (const count of plan) {
 		const h = compose(portraits.slice(at, at + count), opts).totalH;
 		assert.ok(count === 1 || h <= 3840, `sheet of ${count} portraits fits the height cap (was ${h})`);
 		at += count;
 	}
-	// fixed-aspect composition: height depends only on count, 10 fits one sheet
-	assert.deepEqual(planSheetCounts(rep(648, 1152, 10), { ...opts, aspect: 4 / 5 }), [10]);
+	// fill mode ignores fixed aspect (natural sizes at one uniform scale):
+	// 10 portraits split 5+5 rather than shrinking to fit one sheet
+	assert.deepEqual(planSheetCounts(rep(648, 1152, 10), { ...opts, aspect: 4 / 5 }), [5, 5]);
 	// an explicit count limit still works when a caller asks for one
 	assert.deepEqual(planSheetCounts(rep(1152, 648, 12), opts, { maxImages: 9 }), [6, 6]);
 	assert.deepEqual(planSheetCounts([], opts), []);
 });
 
-test('mosaic columns fill the width exactly and never upscale a photo', () => {
+test('uniform-scale mosaic columns fill the width without upscaling or cropping', () => {
 	const opts = { headerH: HEADER_H, cols: 3, fill: true };
 	// the motivating layout: one tall photo beside two stacked landscapes,
 	// each keeping its own aspect, columns standing the same height
@@ -73,12 +74,25 @@ test('mosaic columns fill the width exactly and never upscale a photo', () => {
 	assert.equal(land1.x, tall.x + (tall.cw ?? 0) + 48, 'landscapes start in the next column');
 	assert.equal(land2.x, land1.x, 'landscapes stack in one column');
 	assert.equal(land2.y, land1.y + land1.ch + 48, 'second landscape sits under the first');
-	assert.equal(tall.y + tall.ch, land2.y + land2.ch, 'both columns stand the same height');
 	assert.equal(land1.x + (land1.cw ?? 0), 2064, 'right edge hits the content edge (96 + 1968)');
+	const scales = L.placements.map((p, i) => p.iw / sizes[i].w);
+	assert.ok(Math.max(...scales) - Math.min(...scales) < 0.01, 'every photo scaled by the same factor');
 	L.placements.forEach((p, i) => {
 		assert.ok(p.iw <= sizes[i].w && p.ih <= sizes[i].h, `photo ${i} never upscaled past its source`);
 		assert.ok(Math.abs(p.iw / p.ih - sizes[i].w / sizes[i].h) < 0.01, `photo ${i} keeps its aspect (no crop, no stretch)`);
 	});
+	// two tall phone screenshots beside one landscape: all three at the
+	// same scale (~0.79), so the portraits are not shrunk harder than the
+	// landscape just to make the columns equally tall
+	const trio = [
+		{ w: 518, h: 1152 },
+		{ w: 518, h: 1152 },
+		{ w: 1152, h: 648 },
+	];
+	const T = compose(trio, opts);
+	const trioScales = T.placements.map((p, i) => p.iw / trio[i].w);
+	assert.ok(Math.max(...trioScales) - Math.min(...trioScales) < 0.01, 'trio shares one scale');
+	assert.ok(Math.min(...trioScales) > 0.75, 'trio photos stay near natural size');
 	// a tiny photo is drawn at its own size, never blown up to fill the sheet
 	const tiny = compose([{ w: 300, h: 200 }], opts);
 	assert.ok(tiny.placements[0].iw <= 300 && tiny.placements[0].ih <= 200, 'tiny photo keeps its pixels');
