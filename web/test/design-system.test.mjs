@@ -4,13 +4,14 @@ import { readFile } from 'node:fs/promises';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
-test('Collage consumes the shared V5 structure with its own field-guide palette', async () => {
+test('Collage carries its own V5 structure with its own field-guide palette', async () => {
   const css = await read('../src/app.css');
   const layout = await read('../src/routes/+layout.svelte');
-  const core = await read('../node_modules/@mcky/ui/src/styles/core.css');
-  assert.ok(layout.includes("@mcky/ui/core.css"));
-  assert.ok(core.includes('@import \"./tokens.css\"'));
-  assert.ok(!css.includes("@import '@mcky/ui/v5-tokens.css'"));
+  assert.ok(layout.includes("import '../app.css'"));
+  assert.ok(!layout.includes('@mcky/ui'));
+  assert.ok(!css.includes('@mcky/ui'));
+  assert.match(css, /--r3:\s*20px/);
+  assert.match(css, /--pad-card:\s*20px/);
   assert.match(css, /--bg:\s*var\(--paper\)/);
   assert.match(css, /--accent:\s*var\(--acc\)/);
   // the palette is the field-guide skin, not the shared matcha defaults
@@ -43,21 +44,23 @@ test('the collage output theme registry remains independent of application palet
 });
 
 
-test('primary Studio and download actions use the shared Button component', async () => {
+test('primary Studio and download actions use the local Button component', async () => {
   const studio = await read('../src/lib/components/Studio.svelte');
   const page = await read('../src/routes/+page.svelte');
-  assert.ok(studio.includes("SharedButton from '@mcky/ui/button'"));
-  assert.ok(studio.includes('<SharedButton type="button" variant="primary"'));
-  assert.ok(page.includes("SharedButton from '@mcky/ui/button'"));
-  assert.ok(page.includes('<SharedButton type="button" variant="primary"'));
+  const button = await read('../src/lib/components/Button.svelte');
+  assert.ok(studio.includes("Button from './Button.svelte'"));
+  assert.ok(studio.includes('<Button type="button" variant="primary"'));
+  assert.ok(page.includes("Button from '#lib/components/Button.svelte'"));
+  assert.ok(page.includes('<Button type="button" variant="primary"'));
+  assert.ok(button.includes("'btn'"));
+  assert.ok(button.includes("variant === 'primary' && 'btn-acc'"));
 });
 
-
-test('Collage imports the shared Button through its direct component export', async () => {
+test('the app no longer depends on @mcky/ui', async () => {
+  const pkg = JSON.parse(await read('../package.json'));
   const page = await read('../src/routes/+page.svelte');
   const studio = await read('../src/lib/components/Studio.svelte');
-  assert.ok(page.includes("SharedButton from '@mcky/ui/button'"));
-  assert.ok(studio.includes("SharedButton from '@mcky/ui/button'"));
-  assert.ok(!page.includes("@mcky/ui/svelte"));
-  assert.ok(!studio.includes("@mcky/ui/svelte"));
+  assert.equal(pkg.dependencies?.['@mcky/ui'], undefined);
+  assert.ok(!page.includes('@mcky/ui'));
+  assert.ok(!studio.includes('@mcky/ui'));
 });

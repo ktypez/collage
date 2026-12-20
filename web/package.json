@@ -21,14 +21,13 @@
     "svelte-check": "^4.6.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "vite": "^8.3.0"
+    "vite": "^8.4.4"
   },
   "imports": {
     "#lib/*": "./src/lib/*"
   },
   "dependencies": {
     "@line/bot-sdk": "^11.3.0",
-    "@mcky/ui": "https://codeload.github.com/ktypez/mcky-ui/tar.gz/5a72d95b7c64e0d3eb7f320f44da9c36b0896f0c",
     "aws4fetch": "^1.0.20"
   }
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { fly, fade } from 'svelte/transition';
 	import {
 		DAYS,
@@ -22,6 +23,11 @@
 	let { theme, preset, ontheme, onpreset }: Props = $props();
 
 	let previewOpen = $state(false);
+	let hydrated = $state(false);
+
+	onMount(() => {
+		hydrated = true;
+	});
 
 	const todayLabel = $derived(DAY_LABELS[new Date().getDay()]);
 	const previewSrc = $derived(`/previews/${THEME_PREVIEW[theme]}`);
@@ -35,6 +41,7 @@
 			type="button"
 			class="ochip"
 			class:active={theme === id}
+			disabled={!hydrated}
 			role="radio"
 			aria-checked={theme === id}
 			onclick={() => ontheme(id)}
@@ -53,6 +60,7 @@
 					type="button"
 					class="theme-btn"
 					class:active={preset === d}
+					disabled={!hydrated}
 					role="radio"
 					aria-checked={preset === d}
 					aria-label={DAY_LABELS[DAYS.indexOf(d)]}
@@ -70,6 +78,7 @@
 	<button
 		type="button"
 		class="theme-preview-head"
+		disabled={!hydrated}
 		aria-expanded={previewOpen}
 		onclick={() => (previewOpen = !previewOpen)}
 	>
