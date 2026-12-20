@@ -2,7 +2,7 @@
 	import { fly, fade } from 'svelte/transition';
 	import { CONFIG } from '#lib/config';
 	import Studio from '#lib/components/Studio.svelte';
-	import SharedButton from '@mcky/ui/button';
+	import Button from '#lib/components/Button.svelte';
 
 	let result = $state<Array<{ imageUrl: string; blob: Blob }> | null>(null);
 
@@ -67,10 +67,10 @@
 				{#each result as r, i (r.imageUrl)}
 					<figure class="result-item">
 						<img class="result-img" src={r.imageUrl} alt={result.length > 1 ? `ภาพคอลลาจใบที่ ${i + 1}` : 'ภาพคอลลาจที่สร้างเสร็จ'} />
-						<SharedButton type="button" variant="primary" class="btn btn-acc result-download" onclick={() => download(r, i)}>
+						<Button type="button" variant="primary" class="result-download" onclick={() => download(r, i)}>
 							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
 							{result.length > 1 ? `ดาวน์โหลดใบที่ ${i + 1}` : 'ดาวน์โหลดรูป'}
-						</SharedButton>
+						</Button>
 					</figure>
 				{/each}
 			</div>

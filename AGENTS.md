@@ -214,8 +214,9 @@ node scripts/richmenu.mjs --delete richmenu-xxx
   `cell.labelPerColumn` (เลขเฟรมเริ่มนับ 01 ใหม่ทุกคอลัมน์ — ฟิล์มสองเส้น)
   ทุกอย่างอยู่ในเฟรมของการ์ดผ่าน `withCard()` จึงเอียง/ขยับไปพร้อมรูป
 - หน้าเว็บทั้งหน้าถูก reskin เป็น **"Field Guide"** แล้ว (ทั้ง light และ dark) — `web/src/app.css`
-  override token ของ mcky-ui (palette + `--font-serif` + ปุ่ม tactile pill) โดยยัง import
-  `@mcky/ui/core.css` ไว้ใช้แค่โครงสร้าง (radii/density/component class); `app.html` ตั้ง
+  เป็นสกินเดียวของแอป (palette + structure tokens `--r1..--r4`/`--pad-card` + `--font-serif` +
+  ปุ่ม tactile pill; **ถอด `@mcky/ui` ออกแล้ว** ไม่มี dependency ด้าน UI ภายนอก — ปุ่มใช้
+  `web/src/lib/components/Button.svelte` ของโปรเจกต์เอง); `app.html` ตั้ง
   `data-palette="fieldguide"` แล้ว `body::before` วาด dither backdrop ตาม `prefers-color-scheme`
   (`dither-day`/`dither-night`) — หัวเรื่อง (`brand-name`, `studio-title`, `result-title`)
   เป็น serif (Source Serif 4 / Noto Serif Thai)

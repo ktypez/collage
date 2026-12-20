@@ -13,6 +13,11 @@
 				root.dataset.mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 			})();
 		</script>
+		<style>
+			/* Paint the field-guide paper before the stylesheet arrives (no white flash). */
+			html { background: #f7f6f2; color-scheme: light; }
+			html[data-mode="dark"] { background: #121211; color-scheme: dark; }
+		</style>
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 		<!-- fonts needed for first paint and canvas render -->
 		<link rel="preload" href="/fonts/sora-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
