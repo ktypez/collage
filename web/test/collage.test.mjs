@@ -6,6 +6,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 import {
 	cols,
@@ -58,7 +59,7 @@ test('planSheetCounts judges fullness by sheet height, not photo count', () => {
 	assert.deepEqual(planSheetCounts([], opts), []);
 });
 
-test('aspect-aware mosaic columns prioritize portraits without upscaling or cropping', () => {
+test('fill mosaic opt-in prioritizes portraits without upscaling or cropping', () => {
 	const opts = { headerH: HEADER_H, cols: 3, fill: true };
 	// the motivating layout: one tall photo beside two stacked landscapes,
 	// each keeping its own aspect, columns standing the same height
@@ -113,6 +114,11 @@ test('aspect-aware mosaic columns prioritize portraits without upscaling or crop
 		if (mixed[i].h > mixed[i].w) continue;
 		assert.ok(portrait.iw * portrait.ih > p.iw * p.ih, `portrait has more area than landscape ${i}`);
 	}
+});
+
+test('the theme renderer defaults to stable shortest-column masonry', async () => {
+	const renderer = await readFile(new URL('../src/lib/collage/render.ts', import.meta.url), 'utf8');
+	assert.match(renderer, /fill:\s*comp\.fill\s*\?\?\s*false/);
 });
 
 test('masonry keeps every image inside the canvas width', () => {

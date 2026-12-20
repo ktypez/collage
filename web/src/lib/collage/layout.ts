@@ -224,9 +224,8 @@ export interface ComposeOpts {
 	 * base scale s <= 1. When portraits and landscapes are mixed, landscapes
 	 * get an additional downscale so each occupies less area than even the
 	 * smallest portrait. Ratios stay natural, nothing is cropped, and no
-	 * photo is drawn larger than its source bitmap. The renderer enables this
-	 * for every theme; direct `compose()` callers keep equal-column masonry
-	 * unless they ask for it.
+	 * photo is drawn larger than its source bitmap. This remains an explicit
+	 * opt-in; the renderer defaults to stable shortest-column masonry.
 	 */
 	fill?: boolean;
 }

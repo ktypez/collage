@@ -930,7 +930,9 @@ function composeOptsFor(manifest: ThemeManifest, name?: string): ComposeOpts {
 		pad: cell.pad,
 		padBottom: cell.padBottom,
 		captionH: cell.caption ? (cell.captionH ?? Math.round((cell.labelSize ?? 24) * 2.2)) : 0,
-		fill: comp.fill ?? true,
+		// Stable masonry is the default. A theme must opt into mosaic fill
+		// explicitly so ordinary photo mixes keep the long-established layout.
+		fill: comp.fill ?? false,
 	};
 }
 
