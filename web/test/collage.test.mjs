@@ -13,7 +13,6 @@ import {
 	compose,
 	fmtDate,
 	masonry,
-	planSheetCounts,
 	parseColor,
 	parseCssGradient,
 	sheetScale,
@@ -30,33 +29,6 @@ test('cols never exceeds three columns', () => {
 	assert.equal(cols(3), 3);
 	assert.equal(cols(4), 3);
 	assert.equal(cols(20), 3);
-});
-
-test('planSheetCounts judges fullness by sheet height, not photo count', () => {
-	const opts = { headerH: HEADER_H, cols: 3, fill: true };
-	const rep = (w, h, n) => Array.from({ length: n }, () => ({ w, h }));
-	// nine wide landscapes fit one sheet at a uniform scale of 0.79
-	assert.deepEqual(planSheetCounts(rep(1152, 648, 9), opts), [9]);
-	// no count cap anymore: twelve landscapes mosaic-split by height into two sheets
-	assert.deepEqual(planSheetCounts(rep(1152, 648, 12), opts), [6, 6]);
-	// nine tall portraits stand ~3795px: under the 3840px (9:16) cap they
-	// still fit a single sheet, and only a longer portrait run splits
-	assert.deepEqual(planSheetCounts(rep(648, 1152, 9), opts), [9]);
-	const portraits = rep(648, 1152, 20);
-	const plan = planSheetCounts(portraits, opts);
-	assert.deepEqual(plan, [6, 7, 7]);
-	let at = 0;
-	for (const count of plan) {
-		const h = compose(portraits.slice(at, at + count), opts).totalH;
-		assert.ok(count === 1 || h <= 3840, `sheet of ${count} portraits fits the height cap (was ${h})`);
-		at += count;
-	}
-	// fill mode ignores fixed aspect (natural sizes at one uniform scale):
-	// 10 portraits split 5+5 rather than shrinking to fit one sheet
-	assert.deepEqual(planSheetCounts(rep(648, 1152, 10), { ...opts, aspect: 4 / 5 }), [5, 5]);
-	// an explicit count limit still works when a caller asks for one
-	assert.deepEqual(planSheetCounts(rep(1152, 648, 12), opts, { maxImages: 9 }), [6, 6]);
-	assert.deepEqual(planSheetCounts([], opts), []);
 });
 
 test('fill mosaic opt-in prioritizes portraits without upscaling or cropping', () => {
@@ -119,6 +91,21 @@ test('fill mosaic opt-in prioritizes portraits without upscaling or cropping', (
 test('the theme renderer defaults to stable shortest-column masonry', async () => {
 	const renderer = await readFile(new URL('../src/lib/collage/render.ts', import.meta.url), 'utf8');
 	assert.match(renderer, /fill:\s*comp\.fill\s*\?\?\s*false/);
+});
+
+test('all selected photos stay on one sheet and oversized sheets use the iOS-safe scale', () => {
+	const sizes = Array.from({ length: 20 }, () => ({ w: 648, h: 1152 }));
+	const layout = compose(sizes, { headerH: HEADER_H, cols: 3 });
+	assert.equal(layout.placements.length, sizes.length, 'one layout contains every selected photo');
+	const scale = sheetScale(W, layout.totalH);
+	assert.ok(scale < 1, 'very tall single sheets are scaled down');
+	assert.ok(W * scale * layout.totalH * scale <= MAX_CANVAS_AREA + 1, 'single-sheet canvas stays under the iOS area limit');
+});
+
+test('Studio renders all selected images in one collage instead of splitting sheets', async () => {
+	const studio = await readFile(new URL('../src/lib/components/Studio.svelte', import.meta.url), 'utf8');
+	assert.match(studio, /renderCollage\(images,\s*\{/);
+	assert.doesNotMatch(studio, /planSheets|sheetIndex|sheetTotal/);
 });
 
 test('masonry keeps every image inside the canvas width', () => {

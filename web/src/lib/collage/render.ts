@@ -13,7 +13,7 @@
 
 import {
 	W, HEADER_H, PS, PB, CP,
-	compose, fmtDate, makeGradient, planSheetCounts, toRgba, parseCssGradient, sheetScale,
+	compose, fmtDate, makeGradient, toRgba, parseCssGradient, sheetScale,
 	type ComposeOpts,
 } from './layout';
 import {
@@ -842,10 +842,6 @@ export interface RenderOpts {
 	date: string;
 	preset: DayPreset;
 	theme: ThemeId;
-	/** 1-based position of this sheet when the photos split into several sheets. */
-	sheetIndex?: number;
-	/** Total sheets in the run. The on-canvas badge only draws when this is > 1. */
-	sheetTotal?: number;
 }
 
 export async function renderCollage(photos: LoadedPhoto[], opts: RenderOpts): Promise<HTMLCanvasElement> {
@@ -952,15 +948,6 @@ function composeSizes(photos: LoadedPhoto[], fill: boolean): Array<{ w: number; 
 	});
 }
 
-/**
- * How the photos split across generated sheets (photo count per sheet, in
- * order) when rendered with `manifest`: sheets balanced by height under the
- * same justified geometry the renderer uses. See `planSheetCounts`.
- */
-export function planSheets(photos: LoadedPhoto[], manifest: ThemeManifest, name?: string): number[] {
-	const copts = composeOptsFor(manifest, name);
-	return planSheetCounts(composeSizes(photos, !!copts.fill), copts);
-}
 async function renderThemed(
 	photos: LoadedPhoto[],
 	opts: RenderOpts,
@@ -1524,25 +1511,6 @@ async function renderThemed(
 			? { x: Math.round((W - stripW) / 2) + PS, w: stripW - PS * 2 }
 			: { x: PS, w: W - PS * 2 };
 		drawFooter(ctx, c.footer, box, L.totalH, footerH);
-	}
-
-	// Sheet-number badge in the bottom margin (only on multi-sheet runs), so
-	// downloaded or LINE-sent sheets stay in order without their filenames.
-	if (opts.sheetTotal && opts.sheetTotal > 1 && opts.sheetIndex) {
-		const label = `ใบที่ ${opts.sheetIndex}/${opts.sheetTotal}`;
-		ctx.save();
-		ctx.font = fontFor('sans', 30, 600);
-		const bw = Math.round(ctx.measureText(label).width) + 40;
-		const bh = 54;
-		const bx = W - bw - 36;
-		const by = Math.round(L.totalH - PB / 2 - bh / 2);
-		fillRoundRect(ctx, bx, by, bw, bh, bh / 2, '#f7f6f2');
-		strokeRoundRect(ctx, bx, by, bw, bh, bh / 2, 'rgba(20,20,19,0.28)', 2);
-		ctx.fillStyle = '#141413';
-		ctx.textAlign = 'center';
-		ctx.textBaseline = 'middle';
-		ctx.fillText(label, bx + bw / 2, by + bh / 2 + 2);
-		ctx.restore();
 	}
 
 	return canvas;
