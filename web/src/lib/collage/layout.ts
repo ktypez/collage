@@ -220,15 +220,13 @@ export interface ComposeOpts {
 	/** Height reserved under every photo for a caption band. */
 	captionH?: number;
 	/**
-	 * Uniform-scale mosaic columns: partition the photos into columns, then
-	 * scale EVERY photo by one factor s <= 1 so the column widths sum to
-	 * the content width. Relative sizes stay as shot (a landscape is wider
-	 * than a portrait only because its source is), nothing is cropped or
-	 * distorted, and no photo is drawn larger than its source pixels
-	 * (`sizes` are treated as the source bitmap). Column bottoms may end
-	 * ragged — that is the price of equal scale. The renderer turns this
-	 * on for every theme; direct `compose()` callers keep the
-	 * equal-column masonry grid unless they ask for it.
+	 * Aspect-aware mosaic columns: partition photos into columns and use one
+	 * base scale s <= 1. When portraits and landscapes are mixed, landscapes
+	 * get an additional downscale so each occupies less area than even the
+	 * smallest portrait. Ratios stay natural, nothing is cropped, and no
+	 * photo is drawn larger than its source bitmap. The renderer enables this
+	 * for every theme; direct `compose()` callers keep equal-column masonry
+	 * unless they ask for it.
 	 */
 	fill?: boolean;
 }
@@ -280,21 +278,31 @@ export function compose(sizes: Array<{ w: number; h: number }>, opts: ComposeOpt
 	let contentH: number;
 
 	if (opts.fill) {
-		// Uniform-scale mosaic columns: partition the grid photos into
-		// columns (contiguous runs), then scale EVERY photo by one factor
-		// s <= 1 chosen so the column widths sum exactly to the content
-		// width. Relative sizes stay as shot — a landscape is wider than
-		// a portrait only because its source is — and no photo is ever
-		// drawn larger than its source pixels. Column heights differ when
-		// the stacked source heights differ; that raggedness is the price
-		// of equal scale, and partitions are scored by wasted area, shrink
-		// (1 - s), height overshoot vs the budget, and column count.
+		// Aspect-aware mosaic columns. A shared base scale keeps the grid
+		// compact, while wide photos receive a per-image downscale when
+		// portraits are present. This makes every portrait occupy more area
+		// than every landscape without cropping or upscaling either one.
 		const gridIdx: number[] = [];
 		for (let i = lead ? 1 : 0; i < count; i++) gridIdx.push(i);
 		const m = gridIdx.length;
 		if (m > 0) {
-			const srcWOf = (idx: number): number => (sizes[idx].w > 0 ? sizes[idx].w : usable);
-			const srcHOf = (idx: number): number => (sizes[idx].h > 0 ? sizes[idx].h : srcWOf(idx));
+			const rawWOf = (idx: number): number => (sizes[idx].w > 0 ? sizes[idx].w : usable);
+			const rawHOf = (idx: number): number => (sizes[idx].h > 0 ? sizes[idx].h : rawWOf(idx));
+			const portraitAreas = gridIdx
+				.filter((idx) => rawHOf(idx) > rawWOf(idx))
+				.map((idx) => rawWOf(idx) * rawHOf(idx));
+			const smallestPortraitArea = portraitAreas.length ? Math.min(...portraitAreas) : 0;
+			const landscapeAreaRatio = 0.62;
+			const sizeWeight = (idx: number): number => {
+				const w = rawWOf(idx);
+				const h = rawHOf(idx);
+				if (!smallestPortraitArea || h >= w) return 1;
+				// Keep a visible area gap even when a landscape source has more
+				// pixels. This multiplier is strictly a downscale.
+				return Math.min(1, Math.sqrt((smallestPortraitArea * landscapeAreaRatio) / (w * h)));
+			};
+			const srcWOf = (idx: number): number => rawWOf(idx) * sizeWeight(idx);
+			const srcHOf = (idx: number): number => rawHOf(idx) * sizeWeight(idx);
 			const vPad = topPad + botPad + captionH;
 			const dateBaseY = Math.round(opts.headerH * ((opts.hasBoth ?? true) ? 0.78 : 0.55));
 			const contentBudget = Math.max(200, SHEET_MAX_HEIGHT - (dateBaseY + 44) - PB);

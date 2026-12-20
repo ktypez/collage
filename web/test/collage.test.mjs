@@ -58,7 +58,7 @@ test('planSheetCounts judges fullness by sheet height, not photo count', () => {
 	assert.deepEqual(planSheetCounts([], opts), []);
 });
 
-test('uniform-scale mosaic columns fill the width without upscaling or cropping', () => {
+test('aspect-aware mosaic columns prioritize portraits without upscaling or cropping', () => {
 	const opts = { headerH: HEADER_H, cols: 3, fill: true };
 	// the motivating layout: one tall photo beside two stacked landscapes,
 	// each keeping its own aspect, columns standing the same height
@@ -75,24 +75,24 @@ test('uniform-scale mosaic columns fill the width without upscaling or cropping'
 	assert.equal(land2.x, land1.x, 'landscapes stack in one column');
 	assert.equal(land2.y, land1.y + land1.ch + 48, 'second landscape sits under the first');
 	assert.equal(land1.x + (land1.cw ?? 0), 2064, 'right edge hits the content edge (96 + 1968)');
-	const scales = L.placements.map((p, i) => p.iw / sizes[i].w);
-	assert.ok(Math.max(...scales) - Math.min(...scales) < 0.01, 'every photo scaled by the same factor');
 	L.placements.forEach((p, i) => {
 		assert.ok(p.iw <= sizes[i].w && p.ih <= sizes[i].h, `photo ${i} never upscaled past its source`);
 		assert.ok(Math.abs(p.iw / p.ih - sizes[i].w / sizes[i].h) < 0.01, `photo ${i} keeps its aspect (no crop, no stretch)`);
 	});
-	// two tall phone screenshots beside one landscape: all three at the
-	// same scale (~0.79), so the portraits are not shrunk harder than the
-	// landscape just to make the columns equally tall
+	assert.ok(tall.iw * tall.ih > land1.iw * land1.ih, 'portrait occupies more area than each landscape');
+	assert.ok(tall.iw * tall.ih > land2.iw * land2.ih, 'portrait remains larger than the second landscape');
+	// Two tall phone screenshots remain more prominent than a higher-resolution
+	// landscape, while all images retain their source aspect and pixel ceiling.
 	const trio = [
 		{ w: 518, h: 1152 },
 		{ w: 518, h: 1152 },
 		{ w: 1152, h: 648 },
 	];
 	const T = compose(trio, opts);
-	const trioScales = T.placements.map((p, i) => p.iw / trio[i].w);
-	assert.ok(Math.max(...trioScales) - Math.min(...trioScales) < 0.01, 'trio shares one scale');
-	assert.ok(Math.min(...trioScales) > 0.75, 'trio photos stay near natural size');
+	const portraitAreas = T.placements.slice(0, 2).map((p) => p.iw * p.ih);
+	const landscape = T.placements[2];
+	assert.ok(portraitAreas.every((area) => area > landscape.iw * landscape.ih), 'each portrait is larger than the landscape');
+	assert.equal(T.placements[0].iw, T.placements[1].iw, 'portraits with matching source dimensions stay balanced');
 	// a tiny photo is drawn at its own size, never blown up to fill the sheet
 	const tiny = compose([{ w: 300, h: 200 }], opts);
 	assert.ok(tiny.placements[0].iw <= 300 && tiny.placements[0].ih <= 200, 'tiny photo keeps its pixels');
@@ -106,7 +106,13 @@ test('uniform-scale mosaic columns fill the width without upscaling or cropping'
 	const M = compose(mixed, opts);
 	M.placements.forEach((p, i) => {
 		assert.ok(p.iw <= mixed[i].w + 1 && p.ih <= mixed[i].h + 1, `photo ${i} not upscaled`);
+		assert.ok(Math.abs(p.iw / p.ih - mixed[i].w / mixed[i].h) < 0.01, `photo ${i} keeps its aspect`);
 	});
+	const portrait = M.placements[3];
+	for (const [i, p] of M.placements.entries()) {
+		if (mixed[i].h > mixed[i].w) continue;
+		assert.ok(portrait.iw * portrait.ih > p.iw * p.ih, `portrait has more area than landscape ${i}`);
+	}
 });
 
 test('masonry keeps every image inside the canvas width', () => {
