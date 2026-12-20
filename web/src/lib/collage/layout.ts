@@ -19,6 +19,8 @@ export const IR = 28;
 export const SY = 14;
 export const SB = 36;
 export const SA = 0.10;
+/** Height target used only by the optional mosaic-fill layout. */
+const FILL_TARGET_HEIGHT = 3840;
 
 /**
  * iOS Safari before 18 blanks any canvas whose area passes 16,777,216 px
@@ -61,128 +63,6 @@ export function cols(n: number): number {
 	if (n === 1) return 1;
 	if (n <= 3) return n;
 	return 3;
-}
-
-/** Per-sheet limits for {@link planSheetCounts}. */
-export interface SheetLimits {
-	/** Most photos on one sheet. Default: no count limit — sheets break on height. */
-	maxImages?: number;
-	/** Tallest acceptable sheet, as compose `totalH` at sheet width {@link W}. Default {@link SHEET_MAX_HEIGHT}. */
-	maxHeight?: number;
-}
-
-/** A sheet grows at most this tall (px). Photo count alone cannot judge fullness:
- *  nine 9:16 portraits stand 3795px tall at W=2160 where nine 16:9 landscapes
- *  reach only 1695px, so the planner measures height with the real layout.
- *  The cap itself is a full 9:16 portrait sheet at W (2160 × 16/9 = 3840px,
- *  near phone-screen proportions): tall enough that nine portraits fit one
- *  sheet, short enough that twenty portraits still split three ways. */
-export const SHEET_MAX_HEIGHT = 3840;
-
-/**
- * Shrink floor for sheet planning: partitions that keep every photo at or
- * above this fraction of its source size beat any that shrink further,
- * however many sheets that takes — photos may shrink a little to fit, but
- * they are never crammed tiny just to save a sheet. Above the floor,
- * sheet count decides first, then the largest minimum scale.
- */
-export const SHEET_MIN_SCALE = 0.65;
-
-/**
- * Partition photos (order preserved) into contiguous sheets that stand at
- * most `maxHeight`px tall under `opts` (and at most `maxImages` photos when
- * the caller sets one) —
- * a lone photo may exceed the height cap when nothing can be done about it.
- * Among valid partitions it first keeps every photo at or above
- * {@link SHEET_MIN_SCALE} of its source size (starting a new sheet rather
- * than shrinking photos further to cram them in), then picks the fewest
- * sheets, then the lowest tallest sheet, so sheets end up similar in
- * height rather than similar in count: portrait runs get fewer photos per
- * sheet than landscape runs.
- *
- * Returns the photo count of each sheet, in order. Slice heights are cached,
- * so it costs O(n²) compose calls; n is the upload cap (20).
- */
-export function planSheetCounts(
-	sizes: Array<{ w: number; h: number }>,
-	opts: ComposeOpts,
-	limits: SheetLimits = {},
-): number[] {
-	const n = sizes.length;
-	if (n === 0) return [];
-	const maxImages = Math.max(1, limits.maxImages ?? Number.POSITIVE_INFINITY);
-	const maxHeight = limits.maxHeight ?? SHEET_MAX_HEIGHT;
-
-	const sliceInfo = new Map<string, { h: number; scale: number }>();
-	const infoOf = (from: number, to: number): { h: number; scale: number } => {
-		const key = `${from}:${to}`;
-		let info = sliceInfo.get(key);
-		if (!info) {
-			const slice = sizes.slice(from, to);
-			const L = compose(slice, opts);
-			let scale = 1;
-			L.placements.forEach((p, idx) => {
-				const s = slice[idx];
-				if (s && s.w > 0) scale = Math.min(scale, p.iw / s.w);
-				if (s && s.h > 0) scale = Math.min(scale, p.ih / s.h);
-			});
-			info = { h: L.totalH, scale };
-			sliceInfo.set(key, info);
-		}
-		return info;
-	};
-
-	interface Best {
-		sheets: number;
-		maxH: number;
-		sumSq: number;
-		/** squared group sizes, only a tie-break (fixed-aspect sheets can tie on height) */
-		sumSqN: number;
-		/** smallest displayed/source ratio across the partition's sheets */
-		minScale: number;
-		prev: number;
-	}
-	const better = (a: Best, b: Best): boolean => {
-		const passA = a.minScale >= SHEET_MIN_SCALE;
-		const passB = b.minScale >= SHEET_MIN_SCALE;
-		if (passA !== passB) return passA;
-		if (a.sheets !== b.sheets) return a.sheets < b.sheets;
-		if (Math.abs(a.minScale - b.minScale) > 1e-9) return a.minScale > b.minScale;
-		return a.maxH !== b.maxH
-			? a.maxH < b.maxH
-			: a.sumSqN !== b.sumSqN
-				? a.sumSqN < b.sumSqN
-				: a.sumSq < b.sumSq;
-	};
-
-	const dp: Array<Best | null> = Array.from({ length: n + 1 }, () => null);
-	dp[0] = { sheets: 0, maxH: 0, sumSq: 0, sumSqN: 0, minScale: 1, prev: -1 };
-	for (let i = 1; i <= n; i++) {
-		for (let j = Math.max(0, i - maxImages); j < i; j++) {
-			const prefix = dp[j];
-			if (!prefix) continue;
-			const info = infoOf(j, i);
-			const h = info.h;
-			if (i - j > 1 && h > maxHeight) continue;
-			const cand: Best = {
-				sheets: prefix.sheets + 1,
-				maxH: Math.max(prefix.maxH, h),
-				sumSq: prefix.sumSq + h * h,
-				sumSqN: prefix.sumSqN + (i - j) * (i - j),
-				minScale: Math.min(prefix.minScale, info.scale),
-				prev: j,
-			};
-			if (!dp[i] || better(cand, dp[i] as Best)) dp[i] = cand;
-		}
-	}
-
-	const counts: number[] = [];
-	for (let i = n; i > 0; ) {
-		const b = dp[i] as Best;
-		counts.push(i - b.prev);
-		i = b.prev;
-	}
-	return counts.reverse();
 }
 
 export interface LayoutResult {
@@ -304,7 +184,7 @@ export function compose(sizes: Array<{ w: number; h: number }>, opts: ComposeOpt
 			const srcHOf = (idx: number): number => rawHOf(idx) * sizeWeight(idx);
 			const vPad = topPad + botPad + captionH;
 			const dateBaseY = Math.round(opts.headerH * ((opts.hasBoth ?? true) ? 0.78 : 0.55));
-			const contentBudget = Math.max(200, SHEET_MAX_HEIGHT - (dateBaseY + 44) - PB);
+			const contentBudget = Math.max(200, FILL_TARGET_HEIGHT - (dateBaseY + 44) - PB);
 
 			interface Cand {
 				score: number;
