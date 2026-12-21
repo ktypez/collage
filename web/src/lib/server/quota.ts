@@ -20,13 +20,13 @@
    ============================================================================= */
 
 /** Rollover happens after this many retries; a 429 for a second is fairer than a bypass. */
-const MAX_ATTEMPTS = 4;
+const MAX_ATTEMPTS = 6;
 const PREFIX = 'quota/';
 
 export type QuotaResult =
 	/** `remaining` is how many more uploads fit in the window after this one. */
 	| { ok: true; remaining: number }
-	| { ok: false; retryAfter: number; remaining: 0 };
+	| { ok: false; retryAfter: number; remaining: 0; conflict?: boolean };
 
 /** One versioned document: `version` is the ETag, null when the key is absent. */
 export interface QuotaStore {
@@ -112,5 +112,9 @@ export async function checkQuota(
 		}
 	}
 
-	return { ok: false, retryAfter: 1, remaining: 0 };
+	// Every attempt lost the conditional write. Log it so a systematic R2
+	// problem (e.g. If-Match never matching) is visible in Vercel logs instead
+	// of looking like a busy user.
+	console.error(`quota: gave up after ${MAX_ATTEMPTS} write conflicts for ${key}`);
+	return { ok: false, retryAfter: 1, remaining: 0, conflict: true };
 }

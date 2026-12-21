@@ -97,6 +97,14 @@ export const POST: RequestHandler = async ({ request }) => {
 		return fail(503, 'Could not check your upload quota — please try again');
 	}
 	if (!quota.ok) {
+		// Losing every conditional write is a server-side contention problem,
+		// not the user's quota — say so instead of a misleading "wait 1s".
+		if (quota.conflict) {
+			return json(
+				{ success: false, error: 'เซิร์ฟเวอร์มีคำขออื่นประมวลผลอยู่ กรุณาลองใหม่อีกครั้ง' },
+				{ status: 503 },
+			);
+		}
 		return json(
 			{ success: false, error: 'Too many collages — please wait a few minutes' },
 			{ status: 429, headers: { 'retry-after': String(quota.retryAfter) } },

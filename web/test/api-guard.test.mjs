@@ -185,7 +185,7 @@ test('checkQuota fails closed when writers keep colliding', async () => {
 	};
 
 	const result = await checkQuota(store, 'U1', { limit: 5, windowMs: 60_000 });
-	assert.deepEqual(result, { ok: false, retryAfter: 1, remaining: 0 });
+	assert.deepEqual(result, { ok: false, retryAfter: 1, remaining: 0, conflict: true });
 });
 
 test('checkQuota ignores a corrupt quota document', async () => {

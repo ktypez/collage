@@ -162,7 +162,7 @@ node scripts/richmenu.mjs --delete richmenu-xxx
 - จำกัด **20 ครั้ง/ผู้ใช้/10 นาที** เป็น sliding window ที่เก็บใน R2 (`quota/<sha256(sub)>`,
   `server/quota.ts`) ไม่ใช่ในหน่วยความจำ จึงบังคับใช้ข้าม instance ของ Vercel ได้จริง
   — เขียนแบบ optimistic concurrency ด้วย `If-Match` / `If-None-Match: *` ที่ R2 ตรวจ
-  แบบ atomic (แพ้การแข่งขัน = 412 แล้วอ่านใหม่สูงสุด 4 ครั้ง) ก่อนหน้านี้เป็น in-memory
+  แบบ atomic (แพ้การแข่งขัน = 412 แล้วอ่านใหม่สูงสุด 6 ครั้ง) ก่อนหน้านี้เป็น in-memory
   ซึ่งกัน burst ได้แค่ instance เดียว; ถ้าอ่าน/เขียนโควต้าไม่ได้จะตอบ 503 ไม่ใช่ปล่อยผ่าน
   cron `/api/cleanup` กวาดเอกสาร `quota/` ที่ไม่ถูกแตะเกิน 30 วัน ไม่ให้ piled up
   — ค่าคงที่ `UPLOAD_QUOTA` และข้อความไทยของ UI (ทั้ง 429 และยอดที่เหลือ) อยู่ที่

@@ -185,6 +185,9 @@
 	}
 
 	async function generate() {
+		// A fast double-tap can land two clicks before `disabled` re-renders;
+		// each one would upload and burn a quota slot.
+		if (busy) return;
 		if (!files.length) {
 			status = { text: 'เลือกรูปอย่างน้อย 1 รูปก่อน', kind: 'error' };
 			return;
