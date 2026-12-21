@@ -332,10 +332,10 @@ test('theme registry has unique ids matching its manifest keys', () => {
 	for (const id of THEME_IDS) assert.equal(THEMES[id].id, id);
 });
  
-test('Anime draws fixed manga panels instead of a second inset frame', () => {
+test('Anime draws bordered manga panels instead of a second inset frame', () => {
 	assert.deepEqual(THEMES.anime.canvas.chrome, {});
 	assert.equal(THEMES.anime.canvas.composition.cols, 3);
-	assert.equal(THEMES.anime.canvas.composition.aspect, 4 / 5);
+	assert.equal(THEMES.anime.canvas.composition.aspect, undefined);
 	assert.equal(THEMES.anime.canvas.cell.border, '#1c1c1c');
 });
 
@@ -436,7 +436,7 @@ test('themes differ structurally, not only by palette', () => {
 	const colCounts = new Set(THEME_IDS.map(colOf));
 	assert.ok([...colCounts].every((n) => n >= 3), 'every sheet is at least three columns');
 	assert.ok(colCounts.has(3), 'the trio of columns is the smallest grid used');
-	assert.ok(comps.some((c) => c.aspect), 'some themes cover-crop to a fixed aspect');
+	assert.ok(comps.every((c) => c.aspect === undefined), 'every theme uses fit — none cover-crops to a fixed aspect');
 	// cell-level structures differ: sticker bombs tilt, chat bubbles alternate,
 	// and two themes carry caption bands under their photos
 	assert.ok(THEME_IDS.some((id) => THEMES[id].canvas.cell.tape), 'washi tape is a stickers-only structure');

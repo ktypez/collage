@@ -396,8 +396,8 @@ export const THEMES = {
 			},
 			overlay: 'none',
 			photoFx: 'none',
-			// contact sheet: square plates, cover-cropped, numbered like a light table
-			composition: { cols: 3, aspect: 1, gutter: 36 },
+			// contact sheet: numbered plates like a light table
+			composition: { cols: 3, gutter: 36 },
 		},
 	},
 	post: {
@@ -615,8 +615,8 @@ export const THEMES = {
 			// The square panel border does the framing; a second inset frame made
 			// the photo edges feel crowded.
 			chrome: {},
-			// manga page: fixed portrait panels on white gutters
-			composition: { cols: 3, aspect: 4 / 5, gutter: 26 },
+			// manga page: bordered panels on white gutters
+			composition: { cols: 3, gutter: 26 },
 		},
 	},
 	tape: {

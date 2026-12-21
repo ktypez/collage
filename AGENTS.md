@@ -171,12 +171,13 @@ node scripts/richmenu.mjs --delete richmenu-xxx
   ไม่ว่าความสูงรวมจะเกินเท่าใด; ถ้า canvas เกิน `MAX_CANVAS_AREA` (16 MP)
   `sheetScale()` ย่อทั้ง canvas รักษาสัดส่วนเพื่อไม่ให้ iOS Safari รุ่นเก่าวาดเป็นภาพว่าง
   และ LIFF อัปโหลดหนึ่งภาพ/กิน quota หนึ่งครั้งต่อการกดสร้าง
-- ทุกธีมใช้ **fit** เป็นค่าเริ่มต้น (`composeOptsFor` ตั้ง `fit: comp.fit ?? true`):
+- ทุกธีมใช้ **fit** เหมือนกันหมด (`composeOptsFor` ตั้ง `fit: comp.fit ?? true` —
+  ไม่มีธีมไหนตั้ง `composition.aspect` แล้ว lumen/anime เลิก cover-crop):
   วางรูปลงคอลัมน์ที่สั้นที่สุดเหมือน masonry แต่ความกว้างของรูปขึ้นกับแนวของรูป —
   แนวตั้ง/สี่เหลี่ยมใช้ความกว้างเต็มช่อง (`fitScale` = 1) ไม่ย่อ, แนวนอนค่อย ๆ แคบลง
   จนเหลือ `FIT_LANDSCAPE_SCALE` (0.75) ที่ 3:2 แล้วอยู่กึ่งกลางช่อง, และไม่มีรูปไหนถูกวาด
-  ใหญ่กว่าพิกเซลต้นฉบับ (รูปเล็กคงขนาดเดิม) ข้ามได้ด้วย `composition.aspect` (ธีม crop
-  ยังใช้ขนาดตายตัว) หรือ `fit: false`
+  ใหญ่กว่าพิกเซลต้นฉบับ (รูปเล็กคงขนาดเดิม) `compose()` ยังรองรับ `aspect` (cover-crop)
+  และ `fit: false` เป็น opt-out แต่ไม่มีธีมใช้แล้ว
   `compose()` ที่ไม่ส่ง option เลยยังคง **stable masonry** เดิม (`masonry()` และ test
   `compose with no options keeps the old masonry geometry`) — อย่าเปลี่ยนค่า default ของ
   `cols`/`G`/`CP`/`IR`/`PS`/`SB`
