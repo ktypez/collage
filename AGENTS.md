@@ -159,7 +159,7 @@ node scripts/richmenu.mjs --delete richmenu-xxx
   `LIFF_ID` (`<channelId>-<suffix>`) — ไม่ต้องใช้ secret เพิ่ม (`server/lineAuth.ts`)
   หน้า `/` ไม่ได้อัปโหลด (`upload={false}`) มีแค่ `/liff` ที่ล็อกอินอยู่แล้ว
   ถ้าเปลี่ยนหน้าไหนให้ `upload` ต้องส่ง `getIdToken` ด้วย ไม่งั้นจะได้ 401
-- จำกัด **12 ครั้ง/ผู้ใช้/10 นาที** เป็น sliding window ที่เก็บใน R2 (`quota/<sha256(sub)>`,
+- จำกัด **20 ครั้ง/ผู้ใช้/10 นาที** เป็น sliding window ที่เก็บใน R2 (`quota/<sha256(sub)>`,
   `server/quota.ts`) ไม่ใช่ในหน่วยความจำ จึงบังคับใช้ข้าม instance ของ Vercel ได้จริง
   — เขียนแบบ optimistic concurrency ด้วย `If-Match` / `If-None-Match: *` ที่ R2 ตรวจ
   แบบ atomic (แพ้การแข่งขัน = 412 แล้วอ่านใหม่สูงสุด 4 ครั้ง) ก่อนหน้านี้เป็น in-memory

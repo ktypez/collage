@@ -9,9 +9,9 @@
    success path can't drift from the numbers they describe.
    ============================================================================= */
 
-/** 12 uploads per user per 10 minutes is far more than a real send needs. */
+/** 20 uploads per user per 10 minutes is far more than a real send needs. */
 export const UPLOAD_QUOTA = {
-	limit: 12,
+	limit: 20,
 	windowMs: 10 * 60 * 1000,
 } as const;
 
