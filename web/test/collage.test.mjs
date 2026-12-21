@@ -17,6 +17,8 @@ import {
 	parseCssGradient,
 	sheetScale,
 	toRgba,
+	fitScale,
+	FIT_LANDSCAPE_SCALE,
 	HEADER_H,
 	MAX_CANVAS_AREA,
 	W,
@@ -88,9 +90,79 @@ test('fill mosaic opt-in prioritizes portraits without upscaling or cropping', (
 	}
 });
 
-test('the theme renderer defaults to stable shortest-column masonry', async () => {
+test('the theme renderer defaults to orientation-aware fit, with mosaic fill opt-in', async () => {
 	const renderer = await readFile(new URL('../src/lib/collage/render.ts', import.meta.url), 'utf8');
 	assert.match(renderer, /fill:\s*comp\.fill\s*\?\?\s*false/);
+	assert.match(renderer, /fit:\s*comp\.fit\s*\?\?\s*true/);
+});
+
+test('fitScale keeps portraits and squares whole and narrows landscapes to a floor', () => {
+	assert.equal(fitScale(0.5625), 1, '9:16 portrait keeps its slot');
+	assert.equal(fitScale(1), 1, 'square keeps its slot');
+	assert.ok(fitScale(1.25) > FIT_LANDSCAPE_SCALE && fitScale(1.25) < 1, '4:3 eases down');
+	assert.equal(fitScale(1.5), FIT_LANDSCAPE_SCALE, '3:2 reaches the floor');
+	assert.equal(fitScale(16 / 9), FIT_LANDSCAPE_SCALE, 'wide landscapes stay at the floor');
+	for (let a = 0.3; a <= 4; a += 0.1) {
+		const f = fitScale(a);
+		assert.ok(f >= FIT_LANDSCAPE_SCALE - 1e-9 && f <= 1, `fitScale(${a.toFixed(1)}) stays in [floor, 1]`);
+	}
+});
+
+test('fit mode: portraits keep the column, landscapes narrow, nothing is enlarged', () => {
+	const opts = { headerH: HEADER_H, hasBoth: true, cols: 3, fit: true };
+	const sizes = [
+		{ w: 1080, h: 1920 },
+		{ w: 1920, h: 1080 },
+		{ w: 1200, h: 1200 },
+		{ w: 300, h: 200 },
+		{ w: 1920, h: 1080 },
+		{ w: 1080, h: 1920 },
+	];
+	const L = compose(sizes, opts);
+	const legacy = compose(sizes, { headerH: HEADER_H, hasBoth: true, cols: 3 });
+	const portraitSlot = legacy.placements[0].iw;
+	sizes.forEach((src, i) => {
+		const p = L.placements[i];
+		assert.ok(p.iw <= src.w && p.ih <= src.h, `photo ${i} is never drawn past its source pixels`);
+		assert.ok(Math.abs(p.iw / p.ih - src.w / src.h) < 0.02, `photo ${i} keeps its aspect (no crop)`);
+		assert.ok(p.x >= 0 && p.x + p.cw <= W, `card ${i} stays inside the sheet`);
+		assert.equal(p.cw, p.iw + 2 * 24, `card ${i} is its image plus padding`);
+		if (src.h > src.w) assert.equal(p.iw, portraitSlot, `portrait ${i} keeps the full column`);
+		if (src.w > src.h && src.w >= 1920) {
+			assert.ok(p.iw < portraitSlot, `landscape ${i} is narrower than a portrait column`);
+		}
+	});
+	assert.equal(L.placements[3].iw, 300, 'a small photo keeps its own pixels');
+});
+
+test('fit mode: cards in a column never overlap and the sheet height covers them', () => {
+	const opts = { headerH: HEADER_H, hasBoth: true, cols: 3, fit: true };
+	const sizes = Array.from({ length: 14 }, (_, i) =>
+		i % 3 === 0 ? { w: 1080, h: 1920 } : i % 3 === 1 ? { w: 1920, h: 1080 } : { w: 1200, h: 1200 },
+	);
+	const L = compose(sizes, opts);
+	for (const a of L.placements) {
+		assert.ok(a.y + a.ch <= L.contentH + 1e-6, 'card ends inside the content height');
+		for (const b of L.placements) {
+			if (a === b) continue;
+			const overlapX = a.x < b.x + b.cw && b.x < a.x + a.cw;
+			const overlapY = a.y < b.y + b.ch && b.y < a.y + a.ch;
+			assert.ok(!(overlapX && overlapY), 'two cards never overlap');
+		}
+	}
+});
+
+test('fit mode is ignored for cover-cropped themes and leaves plain compose unchanged', () => {
+	const sizes = [
+		{ w: 1920, h: 1080 },
+		{ w: 1080, h: 1920 },
+		{ w: 1920, h: 1080 },
+	];
+	const cropped = compose(sizes, { headerH: HEADER_H, cols: 3, aspect: 1, fit: true });
+	assert.ok(cropped.placements.every((p) => p.iw === p.ih), 'fixed aspect still cover-crops to squares');
+	const plain = compose(sizes, { headerH: HEADER_H, hasBoth: true });
+	const legacy = masonry(sizes, { headerH: HEADER_H, hasBoth: true });
+	assert.deepEqual(plain.placements, legacy.placements, 'no fit flag keeps the legacy geometry');
 });
 
 test('all selected photos stay on one sheet and oversized sheets use the iOS-safe scale', () => {
@@ -260,10 +332,10 @@ test('theme registry has unique ids matching its manifest keys', () => {
 	for (const id of THEME_IDS) assert.equal(THEMES[id].id, id);
 });
  
-test('Anime draws fixed manga panels instead of a second inset frame', () => {
+test('Anime draws bordered manga panels instead of a second inset frame', () => {
 	assert.deepEqual(THEMES.anime.canvas.chrome, {});
 	assert.equal(THEMES.anime.canvas.composition.cols, 3);
-	assert.equal(THEMES.anime.canvas.composition.aspect, 4 / 5);
+	assert.equal(THEMES.anime.canvas.composition.aspect, undefined);
 	assert.equal(THEMES.anime.canvas.cell.border, '#1c1c1c');
 });
 
@@ -364,7 +436,7 @@ test('themes differ structurally, not only by palette', () => {
 	const colCounts = new Set(THEME_IDS.map(colOf));
 	assert.ok([...colCounts].every((n) => n >= 3), 'every sheet is at least three columns');
 	assert.ok(colCounts.has(3), 'the trio of columns is the smallest grid used');
-	assert.ok(comps.some((c) => c.aspect), 'some themes cover-crop to a fixed aspect');
+	assert.ok(comps.every((c) => c.aspect === undefined), 'every theme uses fit — none cover-crops to a fixed aspect');
 	// cell-level structures differ: sticker bombs tilt, chat bubbles alternate,
 	// and two themes carry caption bands under their photos
 	assert.ok(THEME_IDS.some((id) => THEMES[id].canvas.cell.tape), 'washi tape is a stickers-only structure');

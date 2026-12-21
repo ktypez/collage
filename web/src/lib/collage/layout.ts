@@ -108,6 +108,30 @@ export interface ComposeOpts {
 	 * opt-in; the renderer defaults to stable shortest-column masonry.
 	 */
 	fill?: boolean;
+	/**
+	 * Flexible column fit (the renderer's default): each photo's width follows
+	 * its orientation inside the column slot. Portrait and square photos keep
+	 * the full slot width; landscapes narrow towards {@link FIT_LANDSCAPE_SCALE}
+	 * and are centred in their slot. No photo is ever drawn larger than its
+	 * source pixels. Ignored when `aspect` is set (cover-cropped cards keep
+	 * their fixed size). Off by default so bare `compose()` keeps the legacy
+	 * masonry geometry that `masonry()` is tested against.
+	 */
+	fit?: boolean;
+}
+
+/** Width a landscape keeps, as a share of its column slot, once it is at least
+ *  3:2 wide. Portraits and squares always keep the full slot. */
+export const FIT_LANDSCAPE_SCALE = 0.75;
+
+/**
+ * Share of the column slot a photo keeps for `aspect` (width ÷ height).
+ * 1.0 for portrait and square; eases linearly down to {@link FIT_LANDSCAPE_SCALE}
+ * between 1:1 and 3:2, then stays there. Always within [FIT_LANDSCAPE_SCALE, 1].
+ */
+export function fitScale(aspect: number): number {
+	const t = Math.min(1, Math.max(0, (aspect - 1) / 0.5));
+	return 1 - (1 - FIT_LANDSCAPE_SCALE) * t;
 }
 
 /**
@@ -125,6 +149,7 @@ export function compose(sizes: Array<{ w: number; h: number }>, opts: ComposeOpt
 	const botPad = topPad + (opts.padBottom ?? 0);
 	const captionH = opts.captionH ?? 0;
 	const c = Math.max(1, Math.min(opts.cols ?? cols(count), Math.max(1, count)));
+	const fit = !!opts.fit && !opts.aspect;
 
 	const usable = width - PS * 2;
 	const cardW = Math.floor((usable - gutter * (c - 1)) / c);
@@ -281,14 +306,25 @@ export function compose(sizes: Array<{ w: number; h: number }>, opts: ComposeOpt
 			const s = sizes[i];
 			const w = s.w > 0 ? s.w : iw;
 			const h = s.h > 0 ? s.h : iw;
+			const colIdx = colHeights.indexOf(Math.min(...colHeights));
+			const y = colHeights[colIdx];
+			const slotX = left + PS + colIdx * (cardW + gutter);
+			if (fit) {
+				// Width follows orientation; never wider than the source itself.
+				const fitIw = Math.max(1, Math.min(Math.round(iw * fitScale(w / h)), w));
+				const fitIh = Math.round((fitIw * h) / w) || fitIw;
+				const cw = fitIw + topPad * 2;
+				const ch = fitIh + topPad + botPad + captionH;
+				const x = slotX + Math.round((cardW - cw) / 2);
+				placements.push({ colIdx, x, y, ch, iw: fitIw, ih: fitIh, cw, captionH });
+				colHeights[colIdx] += ch + gutter;
+				continue;
+			}
 			const ih = opts.aspect
 				? Math.round(iw / opts.aspect)
 				: Math.round((iw * h) / w) || iw;
 			const ch = ih + topPad + botPad + captionH;
-			const colIdx = colHeights.indexOf(Math.min(...colHeights));
-			const x = left + PS + colIdx * (cardW + gutter);
-			const y = colHeights[colIdx];
-			placements.push({ colIdx, x, y, ch, iw, ih, captionH });
+			placements.push({ colIdx, x: slotX, y, ch, iw, ih, captionH });
 			colHeights[colIdx] += ch + gutter;
 		}
 
