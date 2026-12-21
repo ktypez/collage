@@ -4,7 +4,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
 	server: {
-		allowedHosts: ['paseo.mcky.space']
+		// '.e2b.app' covers the sandbox live-preview hosts ({port}-{sandbox}.e2b.app).
+		allowedHosts: ['paseo.mcky.space', '.e2b.app']
 	},
 	plugins: [
 		sveltekit({

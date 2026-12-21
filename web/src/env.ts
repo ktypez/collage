@@ -11,8 +11,7 @@ export const variables = defineEnvVars({
 	PUBLIC_SITE_URL: { public: true, schema: optional('http://localhost:5173') },
 	PUBLIC_LINE_FRIEND_URL: { public: true, schema: optional('https://line.me/R/ti/p/%40484cgfku') },
 
-	/* --- private: server only (LINE webhook secrets) --- */
-	LINE_CHANNEL_ACCESS_TOKEN: { schema: (v) => v ?? '' },
+	/* --- private: server only (LINE webhook signature check) --- */
 	LINE_CHANNEL_SECRET: { schema: (v) => v ?? '' },
 	LIFF_ID: { schema: optional('2010606328-7UnH1Yre') },
 

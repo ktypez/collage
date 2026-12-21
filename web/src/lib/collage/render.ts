@@ -930,9 +930,10 @@ function composeOptsFor(manifest: ThemeManifest, name?: string): ComposeOpts {
 		pad: cell.pad,
 		padBottom: cell.padBottom,
 		captionH: cell.caption ? (cell.captionH ?? Math.round((cell.labelSize ?? 24) * 2.2)) : 0,
-		// Stable masonry is the default. A theme must opt into mosaic fill
-		// explicitly so ordinary photo mixes keep the long-established layout.
+		// Mosaic fill is opt-in. Orientation-aware fit is the default: portraits
+		// keep their column, landscapes narrow (see `fitScale` in layout.ts).
 		fill: comp.fill ?? false,
+		fit: comp.fit ?? true,
 	};
 }
 

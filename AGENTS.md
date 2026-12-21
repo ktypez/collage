@@ -44,7 +44,7 @@ CORS และไม่มี service ที่ต้องคอยให้ต
 | `web/src/routes/liff/+page.svelte` | ใน LINE — ส่งเข้ากลุ่ม |
 | `web/src/routes/api/collage/+server.ts` | รับ JPEG (ตัวเต็ม + preview) → R2 → คืน public URL |
 | `web/src/routes/api/cleanup/+server.ts` | ลบรูปเก่ากว่า 7 วัน (cron) |
-| `web/src/routes/api/webhook/+server.ts` | LINE Messaging API webhook |
+| `web/src/routes/api/webhook/+server.ts` | LINE Messaging API webhook — ตรวจลายเซ็นแล้วตอบ 200 เท่านั้น ไม่มีคำสั่ง/การ์ดแล้ว |
 | `web/src/app.css` | skin ของหน้าเว็บทั้งหมด — **"Field Guide"** (sourced จาก `data-ledger`): กระดาษโทนเย็น, serif หัวเรื่อง, ปุ่ม pill, พื้นหลัง dither — token + component class + `@font-face` แก้ที่เดียว |
 | `web/static/fonts/` | ฟอนต์ self-host 4 ตัวเป็น **woff2 subset** (Latin+Thai+punctuation, 464KB จากเดิม 1.8MB) — ไม่ใช้ Google Fonts ดู `render.ts` |
 | `web/static/previews/` | รูปตัวอย่าง output ต่อธีม (`pv-<id>.jpg`) + `og.jpg` |
@@ -97,7 +97,7 @@ node scripts/richmenu.mjs --delete richmenu-xxx
 สคริปต์ไม่พึ่ง dependency ใด ๆ: วาดบน `<canvas>` แล้ว screenshot ด้วย Chromium
 ของเครื่อง (`--no-sandbox` จำเป็นบน Alpine ไม่งั้นไม่ได้ไฟล์) — เหตุผลเดียวกับที่
 คอลลาจเรนเดอร์ในเบราว์เซอร์ คืออักษรไทยจะ shape ถูกเฉพาะเมื่อเบราว์เซอร์เป็นคนวาด
-ต้องมี `LINE_CHANNEL_ACCESS_TOKEN` (อ่านจาก env หรือ `web/.env`)
+ต้องมี `LINE_CHANNEL_ACCESS_TOKEN` (อ่านจาก env หรือ `web/.env`) — แอปเองไม่เรียก LINE Messaging API แล้ว
 
 **อัปโหลดรูปต้องยิงไป `api-data.line.me`** ไม่ใช่ `api.line.me` — ส่งรูปไป
 `api.line.me/v2/bot/richmenu/{id}/content` ได้ 404 (metadata ใช้ `api.line.me`
@@ -177,12 +177,16 @@ node scripts/richmenu.mjs --delete richmenu-xxx
   แล้วค่อยเลือกจำนวนใบน้อยสุด/สเกลเล็กสุดในใบใหญ่ที่สุด/ความสูงใกล้กัน เช่น
   9 รูปแนวตั้ง 9:16 ยังใบเดียวได้ (3795px, สเกล 0.89),
   20 รูปแนวตั้ง → 3 ใบ (6+7+7, สเกล 0.89), 20 รูปแนวนอน → 2 ใบ (10+10, สเกล 0.79)
-- ทุกธีมใช้ **stable masonry** เป็นค่าเริ่มต้น (`composeOptsFor` ไม่เปิด `fill`):
-  วางรูปถัดไปลงคอลัมน์ที่สั้นที่สุด โดยรักษาลำดับรูปและสัดส่วนต้นฉบับ
-  (ยกเว้นธีมที่ระบุ `composition.aspect` ซึ่งยัง crop ตาม aspect ของธีมนั้น)
-  และ `masonry()` ต้องคง geometry เดิมเป๊ะตาม test — อย่าเปลี่ยนค่า default ของ
+- ทุกธีมใช้ **fit** เป็นค่าเริ่มต้น (`composeOptsFor` ตั้ง `fit: comp.fit ?? true`):
+  วางรูปลงคอลัมน์ที่สั้นที่สุดเหมือน masonry แต่ความกว้างของรูปขึ้นกับแนวของรูป —
+  แนวตั้ง/สี่เหลี่ยมใช้ความกว้างเต็มช่อง (`fitScale` = 1) ไม่ย่อ, แนวนอนค่อย ๆ แคบลง
+  จนเหลือ `FIT_LANDSCAPE_SCALE` (0.75) ที่ 3:2 แล้วอยู่กึ่งกลางช่อง, และไม่มีรูปไหนถูกวาด
+  ใหญ่กว่าพิกเซลต้นฉบับ (รูปเล็กคงขนาดเดิม) ข้ามได้ด้วย `composition.aspect` (ธีม crop
+  ยังใช้ขนาดตายตัว) หรือ `fit: false`
+  `compose()` ที่ไม่ส่ง option เลยยังคง **stable masonry** เดิม (`masonry()` และ test
+  `compose with no options keeps the old masonry geometry`) — อย่าเปลี่ยนค่า default ของ
   `cols`/`G`/`CP`/`IR`/`PS`/`SB`
-  โหมด mosaic `fill` ยังมีไว้ให้ธีม opt-in อย่างชัดเจนเท่านั้น ไม่ใช่ default ของแอป
+  โหมด mosaic `fill` ยังเป็น opt-in อย่างชัดเจน ไม่ใช่ default ของแอป
   แถบหัวข้อ/padding/gutter ของธีมยังอยู่ครบ
   หน้าเว็บโชว์ทุกใบให้ดาวน์โหลดแยก ส่วน LIFF อัปโหลด+ส่งเข้ากลุ่มทีละใบ —
   **แต่ละใบกิน quota 1 ครั้ง** และสถานะระหว่างทำโชว์ "ใบที่ x/y" ใน `Studio.svelte`
@@ -224,7 +228,8 @@ node scripts/richmenu.mjs --delete richmenu-xxx
 - `web/src/lib/collage/layout.ts` ต้องคงค่าคงที่เดิมไว้ ไม่งั้นผลลัพธ์จะต่างจากเวอร์ชันก่อน —
   `masonry()` คือ `compose()` ที่ไม่ส่ง option เลย และมี test บังคับว่า geometry ต้องเท่ากันเป๊ะ
   (`compose with no options keeps the old masonry geometry`) เพิ่ม option ใหม่ได้ แต่ห้าม
-  เปลี่ยนค่า default ของ `cols`/`G`/`CP`/`IR`/`PS`/`SB`
+  เปลี่ยนค่า default ของ `cols`/`G`/`CP`/`IR`/`PS`/`SB` — ความต่างของ renderer (fit) อยู่ที่
+  `composeOptsFor` ไม่ใช่ใน `compose()` เอง
 - `web/src/lib/server/` คือโฟลเดอร์ที่ SvelteKit บล็อกไม่ให้เข้า client bundle — อย่าย้าย
   `r2.ts` ออกไปข้างบน ไม่งั้น secret จะหลุด
 - ต้อง `await document.fonts.load()` ก่อนวาดทุกครั้ง (`ensureFonts()` ใน `render.ts`)
