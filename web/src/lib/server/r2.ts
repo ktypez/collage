@@ -89,6 +89,10 @@ export async function getObject(key: string): Promise<{ body: string; etag: stri
 		const head = await getClient().fetch(bucketUrl(key), { method: 'HEAD' });
 		if (head.ok) etag = head.headers.get('etag');
 	}
+	// Some responses arrive as a weak validator `W/"..."` (36 chars for a
+	// 32-hex MD5). R2 compares If-Match strongly, and a weak ETag can never
+	// match — unwrap it to the strong form so conditional writes work.
+	if (etag && /^W\//i.test(etag)) etag = etag.slice(2);
 	return { body, etag };
 }
 
@@ -107,6 +111,7 @@ interface PutCondition {
 let etagQuoteFix: 'strip' | 'add' | null = null;
 
 function applyQuoteFix(etag: string): string {
+	etag = etag.replace(/^W\//i, '');
 	if (etagQuoteFix === 'strip') return etag.startsWith('"') && etag.endsWith('"') ? etag.slice(1, -1) : etag;
 	if (etagQuoteFix === 'add') return etag.startsWith('"') ? etag : `"${etag}"`;
 	return etag;
@@ -114,7 +119,8 @@ function applyQuoteFix(etag: string): string {
 
 function etagShape(etag: string | null | undefined): string {
 	if (etag == null) return 'none';
-	return `${etag.startsWith('"') ? 'quoted' : 'unquoted'}:${etag.length}`;
+	const weak = /^W\//i.test(etag);
+	return `${weak ? 'weak' : etag.startsWith('"') ? 'quoted' : 'unquoted'}:${etag.length}`;
 }
 
 function errorCode(xml: string): string {
