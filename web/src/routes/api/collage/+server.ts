@@ -101,12 +101,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		// not the user's quota — say so instead of a misleading "wait 1s".
 		if (quota.conflict) {
 			return json(
-				{
-					success: false,
-					error: quota.detail
-						? `เซิร์ฟเวอร์มีคำขออื่นประมวลผลอยู่ กรุณาลองใหม่อีกครั้ง (${quota.detail})`
-						: 'เซิร์ฟเวอร์มีคำขออื่นประมวลผลอยู่ กรุณาลองใหม่อีกครั้ง',
-				},
+				{ success: false, error: 'เซิร์ฟเวอร์มีคำขออื่นประมวลผลอยู่ กรุณาลองใหม่อีกครั้ง' },
 				{ status: 503 },
 			);
 		}
