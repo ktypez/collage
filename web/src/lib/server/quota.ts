@@ -26,7 +26,7 @@ const PREFIX = 'quota/';
 export type QuotaResult =
 	/** `remaining` is how many more uploads fit in the window after this one. */
 	| { ok: true; remaining: number }
-	| { ok: false; retryAfter: number; remaining: 0; conflict?: boolean };
+	| { ok: false; retryAfter: number; remaining: 0; conflict?: boolean; detail?: string };
 
 /** One versioned document: `version` is the ETag, null when the key is absent. */
 export interface QuotaStore {
@@ -37,9 +37,13 @@ export interface QuotaStore {
 
 /** Thrown by a store whose conditional write lost the race. */
 export class QuotaConflictError extends Error {
-	constructor() {
-		super('quota document changed underneath us');
+	/** Short non-sensitive tag describing the failed precondition, for logs. */
+	detail: string;
+
+	constructor(detail = '') {
+		super(detail ? `quota document changed underneath us (${detail})` : 'quota document changed underneath us');
 		this.name = 'QuotaConflictError';
+		this.detail = detail;
 	}
 }
 
@@ -85,6 +89,7 @@ export async function checkQuota(
 	{ limit, windowMs, now = Date.now }: QuotaOptions,
 ): Promise<QuotaResult> {
 	const key = await quotaKey(userId);
+	let lastDetail = '';
 
 	for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
 		const current = await store.get(key);
@@ -106,6 +111,7 @@ export async function checkQuota(
 			return { ok: true, remaining: limit - hits.length - 1 };
 		} catch (err) {
 			if (!(err instanceof QuotaConflictError)) throw err;
+			lastDetail = err.detail;
 			// Another instance committed first: re-read and count again. Jitter
 			// keeps a burst of losers from colliding on the next attempt too.
 			await new Promise((resolve) => setTimeout(resolve, 10 + Math.random() * 40 * (attempt + 1)));
@@ -115,6 +121,6 @@ export async function checkQuota(
 	// Every attempt lost the conditional write. Log it so a systematic R2
 	// problem (e.g. If-Match never matching) is visible in Vercel logs instead
 	// of looking like a busy user.
-	console.error(`quota: gave up after ${MAX_ATTEMPTS} write conflicts for ${key}`);
-	return { ok: false, retryAfter: 1, remaining: 0, conflict: true };
+	console.error(`quota: gave up after ${MAX_ATTEMPTS} write conflicts for ${key} (${lastDetail})`);
+	return { ok: false, retryAfter: 1, remaining: 0, conflict: true, detail: lastDetail };
 }

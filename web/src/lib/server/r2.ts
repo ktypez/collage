@@ -69,8 +69,8 @@ export async function uploadCollage(body: Uint8Array, filename: string): Promise
 }
 
 export class R2PreconditionError extends Error {
-	constructor() {
-		super('conditional write lost the race');
+	constructor(message = 'conditional write lost the race') {
+		super(message);
 		this.name = 'R2PreconditionError';
 	}
 }
@@ -80,7 +80,16 @@ export async function getObject(key: string): Promise<{ body: string; etag: stri
 	const res = await getClient().fetch(bucketUrl(key));
 	if (res.status === 404) return null;
 	if (!res.ok) throw new Error(`R2 GET failed: ${res.status} ${await res.text()}`);
-	return { body: await res.text(), etag: res.headers.get('etag') };
+	const body = await res.text();
+	let etag = res.headers.get('etag');
+	// Defensive: if GET ever omits the ETag, ask HEAD before giving up on
+	// optimistic concurrency (a null version turns the next write into
+	// If-None-Match: *, which 412s forever on an existing doc).
+	if (!etag) {
+		const head = await getClient().fetch(bucketUrl(key), { method: 'HEAD' });
+		if (head.ok) etag = head.headers.get('etag');
+	}
+	return { body, etag };
 }
 
 interface PutCondition {
@@ -91,20 +100,78 @@ interface PutCondition {
 }
 
 /**
- * PUT with a precondition. R2 evaluates these atomically at the commit point and
- * answers 412 when another writer got there first.
+ * R2 documents quoted ETags in `If-Match` (`"<etag>"`), and GET normally returns
+ * them quoted. Remember a working variant if a response ever disagrees, so the
+ * next write takes the fast path instead of paying a probe retry each time.
  */
-async function putObject(key: string, body: string, condition: PutCondition): Promise<void> {
-	const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-	if (condition.ifMatch) headers['If-Match'] = condition.ifMatch;
-	else if (condition.onlyIfAbsent) headers['If-None-Match'] = '*';
+let etagQuoteFix: 'strip' | 'add' | null = null;
 
-	const res = await getClient().fetch(bucketUrl(key), {
+function applyQuoteFix(etag: string): string {
+	if (etagQuoteFix === 'strip') return etag.startsWith('"') && etag.endsWith('"') ? etag.slice(1, -1) : etag;
+	if (etagQuoteFix === 'add') return etag.startsWith('"') ? etag : `"${etag}"`;
+	return etag;
+}
+
+function etagShape(etag: string | null | undefined): string {
+	if (etag == null) return 'none';
+	return `${etag.startsWith('"') ? 'quoted' : 'unquoted'}:${etag.length}`;
+}
+
+function errorCode(xml: string): string {
+	const m = xml.match(/<Code>(.*?)<\/Code>/);
+	return m ? m[1] : xml.slice(0, 80).replace(/\s+/g, ' ').trim();
+}
+
+function putHeaders(ifMatch: string | undefined, onlyIfAbsent: boolean | undefined): Record<string, string> {
+	const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+	if (ifMatch) headers['If-Match'] = applyQuoteFix(ifMatch);
+	else if (onlyIfAbsent) headers['If-None-Match'] = '*';
+	return headers;
+}
+
+function sendPut(key: string, body: string, headers: Record<string, string>) {
+	return getClient().fetch(bucketUrl(key), {
 		method: 'PUT',
 		body: new TextEncoder().encode(body) as BodyInit,
 		headers,
 	});
-	if (res.status === 412) throw new R2PreconditionError();
+}
+
+/**
+ * PUT with a precondition. R2 evaluates these atomically at the commit point and
+ * answers 412 when another writer got there first — or, if the `If-Match` header
+ * format disagrees with what R2 compares, on every single write. On 412 we
+ * re-read the object: an unchanged ETag means the header variant was the
+ * problem (not a race), so try the alternate quoting once and remember it.
+ */
+async function putObject(key: string, body: string, condition: PutCondition): Promise<void> {
+	let res = await sendPut(key, body, putHeaders(condition.ifMatch, condition.onlyIfAbsent));
+
+	if (res.status === 412 && condition.ifMatch) {
+		const detail = `${etagShape(condition.ifMatch)} ${errorCode(await res.text().catch(() => ''))}`.trim();
+		const fresh = await getObject(key).catch(() => null);
+		const sent = applyQuoteFix(condition.ifMatch);
+		const alternate = sent.startsWith('"') ? sent.slice(1, -1) : `"${sent}"`;
+		if (fresh && fresh.etag === condition.ifMatch && alternate !== sent) {
+			// The document did not change under us — the quoting was wrong.
+			const retry = await sendPut(key, body, {
+				'Content-Type': 'application/json',
+				'If-Match': alternate,
+			});
+			if (retry.ok) {
+				etagQuoteFix = condition.ifMatch.startsWith('"') ? 'strip' : 'add';
+				console.error(`r2: If-Match accepted after quote fix (${etagQuoteFix}); was ${detail}`);
+				return;
+			}
+		}
+		console.error(`r2: PUT ${key} precondition failed (${detail})`);
+		throw new R2PreconditionError(`412 ${detail}`);
+	}
+	if (res.status === 412) {
+		const detail = `${etagShape(condition.ifMatch)} ${errorCode(await res.text().catch(() => ''))}`.trim();
+		console.error(`r2: PUT ${key} precondition failed (${detail})`);
+		throw new R2PreconditionError(`412 ${detail}`);
+	}
 	if (!res.ok) throw new Error(`R2 PUT failed: ${res.status} ${await res.text()}`);
 }
 
@@ -118,7 +185,7 @@ export const r2QuotaStore: QuotaStore = {
 		try {
 			await putObject(key, value, version ? { ifMatch: version } : { onlyIfAbsent: true });
 		} catch (err) {
-			if (err instanceof R2PreconditionError) throw new QuotaConflictError();
+			if (err instanceof R2PreconditionError) throw new QuotaConflictError(err.message);
 			throw err;
 		}
 	},
