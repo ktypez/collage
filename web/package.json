@@ -27,7 +27,6 @@
     "#lib/*": "./src/lib/*"
   },
   "dependencies": {
-    "@line/bot-sdk": "^11.3.0",
     "aws4fetch": "^1.0.20"
   }
 }

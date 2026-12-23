@@ -10,7 +10,7 @@
    so this route must never go through body parsing.
    ============================================================================= */
 
-import { validateSignature } from '@line/bot-sdk';
+import { validateSignature } from '#lib/server/lineSignature';
 import { LINE_CHANNEL_SECRET } from '$app/env/private';
 import { json, text } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
@@ -21,7 +21,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	const rawBody = await request.text();
 	const signature = request.headers.get('x-line-signature');
 
-	if (!validateSignature(rawBody, LINE_CHANNEL_SECRET, signature ?? '')) {
+	if (!(await validateSignature(rawBody, LINE_CHANNEL_SECRET, signature ?? ''))) {
 		return text('Invalid signature', { status: 401 });
 	}
 
