@@ -174,14 +174,12 @@ node scripts/richmenu.mjs --delete richmenu-xxx
   ไม่ว่าความสูงรวมจะเกินเท่าใด; ถ้า canvas เกิน `MAX_CANVAS_AREA` (16 MP)
   `sheetScale()` ย่อทั้ง canvas รักษาสัดส่วนเพื่อไม่ให้ iOS Safari รุ่นเก่าวาดเป็นภาพว่าง
   และ LIFF อัปโหลดหนึ่งภาพ/กิน quota หนึ่งครั้งต่อการกดสร้าง
-- ทุกธีมใช้ **fit** เหมือนกันหมด (`composeOptsFor` ตั้ง `fit: comp.fit ?? true` —
-  ไม่มีธีมไหนตั้ง `composition.aspect` แล้ว lumen/anime เลิก cover-crop):
-  วางรูปลงคอลัมน์ที่สั้นที่สุดเหมือน masonry แต่ความกว้างของรูปขึ้นกับแนวของรูป —
-  แนวตั้ง/สี่เหลี่ยมใช้ความกว้างเต็มช่อง (`fitScale` = 1) ไม่ย่อ, แนวนอนค่อย ๆ แคบลง
-  จนเหลือ `FIT_LANDSCAPE_SCALE` (0.75) ที่ 3:2 แล้วอยู่กึ่งกลางช่อง, และไม่มีรูปไหนถูกวาด
-  ใหญ่กว่าพิกเซลต้นฉบับ (รูปเล็กคงขนาดเดิม) `compose()` ยังรองรับ `aspect` (cover-crop)
-  และ `fit: false` เป็น opt-out แต่ไม่มีธีมใช้แล้ว
-  `compose()` ที่ไม่ส่ง option เลยยังคง **stable masonry** เดิม (`masonry()` และ test
+- ทุกธีมวางรูปด้วย **masonry เต็มคอลัมน์** เหมือนกันหมด (`composeOptsFor` ไม่ตั้ง
+  option พิเศษ — ไม่มีธีมไหนตั้ง `composition.aspect` แล้ว lumen/anime เลิก cover-crop):
+  ทุกภาพไม่ว่าแนวตั้ง แนวนอน หรือสี่เหลี่ยม กินความกว้างเต็มช่องของคอลัมน์เท่ากันหมด
+  โดยรักษาสัดส่วนภาพ (สูงตาม aspect ของรูป ไม่ crop และไม่ย่อตามแนวของรูป —
+  `fitScale` ถูกถอดออกแล้ว) `compose()` ยังรองรับ `aspect` (cover-crop)
+  `compose()` ที่ไม่ส่ง option เลยจึงเป็น **stable masonry** เดิมเป๊ะ (`masonry()` และ test
   `compose with no options keeps the old masonry geometry`) — อย่าเปลี่ยนค่า default ของ
   `cols`/`G`/`CP`/`IR`/`PS`/`SB`
   โหมด mosaic `fill` ยังเป็น opt-in อย่างชัดเจน ไม่ใช่ default ของแอป
@@ -221,8 +219,8 @@ node scripts/richmenu.mjs --delete richmenu-xxx
 - `web/src/lib/collage/layout.ts` ต้องคงค่าคงที่เดิมไว้ ไม่งั้นผลลัพธ์จะต่างจากเวอร์ชันก่อน —
   `masonry()` คือ `compose()` ที่ไม่ส่ง option เลย และมี test บังคับว่า geometry ต้องเท่ากันเป๊ะ
   (`compose with no options keeps the old masonry geometry`) เพิ่ม option ใหม่ได้ แต่ห้าม
-  เปลี่ยนค่า default ของ `cols`/`G`/`CP`/`IR`/`PS`/`SB` — ความต่างของ renderer (fit) อยู่ที่
-  `composeOptsFor` ไม่ใช่ใน `compose()` เอง
+  เปลี่ยนค่า default ของ `cols`/`G`/`CP`/`IR`/`PS`/`SB` — ทุกธีมใช้ `compose()` ตรง ๆ
+  ผ่าน `composeOptsFor` (ไม่มี fit mode แล้ว)
 - `web/src/lib/server/` คือโฟลเดอร์ที่ SvelteKit บล็อกไม่ให้เข้า client bundle — อย่าย้าย
   `r2.ts` ออกไปข้างบน ไม่งั้น secret จะหลุด
 - ต้อง `await document.fonts.load()` ก่อนวาดทุกครั้ง (`ensureFonts()` ใน `render.ts`)

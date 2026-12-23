@@ -136,9 +136,6 @@ export interface Composition {
 	leadAspect?: number;
 	/** Opt into mosaic columns that fill the content width. */
 	fill?: boolean;
-	/** Orientation-aware widths (portrait keeps its column, landscape narrows).
-	 *  On by default; set `false` for plain shortest-column masonry. */
-	fit?: boolean;
 }
 
 

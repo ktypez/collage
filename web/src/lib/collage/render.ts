@@ -926,10 +926,9 @@ function composeOptsFor(manifest: ThemeManifest, name?: string): ComposeOpts {
 		pad: cell.pad,
 		padBottom: cell.padBottom,
 		captionH: cell.caption ? (cell.captionH ?? Math.round((cell.labelSize ?? 24) * 2.2)) : 0,
-		// Mosaic fill is opt-in. Orientation-aware fit is the default: portraits
-		// keep their column, landscapes narrow (see `fitScale` in layout.ts).
+		// Mosaic fill is opt-in; every other theme is plain shortest-column
+		// masonry: all photos fill the column width and keep their aspect.
 		fill: comp.fill ?? false,
-		fit: comp.fit ?? true,
 	};
 }
 
