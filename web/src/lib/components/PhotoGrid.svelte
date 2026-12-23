@@ -81,6 +81,28 @@
 						onremove(i);
 					}}>×</button
 				>
+				{#if i > 0}
+					<button
+						type="button"
+						class="preview-move preview-move-prev"
+						aria-label={`ย้ายรูปที่ ${i + 1} ไปก่อนหน้า`}
+						onclick={(e) => {
+							e.stopPropagation();
+							onreorder(i, i - 1);
+						}}>‹</button
+					>
+				{/if}
+				{#if i < urls.length - 1}
+					<button
+						type="button"
+						class="preview-move preview-move-next"
+						aria-label={`ย้ายรูปที่ ${i + 1} ไปถัดไป`}
+						onclick={(e) => {
+							e.stopPropagation();
+							onreorder(i, i + 1);
+						}}>›</button
+					>
+				{/if}
 			</div>
 		{/each}
 	</div>

@@ -3,7 +3,7 @@
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
 	type ButtonProps = Omit<HTMLButtonAttributes, 'type' | 'disabled' | 'onclick' | 'class'> & {
-		variant?: 'primary' | 'secondary' | 'ghost' | 'pop' | 'danger';
+		variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
 		type?: HTMLButtonAttributes['type'];
 		disabled?: boolean | null;
 		onclick?: HTMLButtonAttributes['onclick'];
@@ -27,7 +27,6 @@
 		'btn',
 		variant === 'primary' && 'btn-acc',
 		variant === 'ghost' && 'btn-ghost',
-		variant === 'pop' && 'btn-pop',
 		variant === 'danger' && 'btn-danger',
 		className
 	]

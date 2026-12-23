@@ -35,15 +35,14 @@
 	const showDayPicker = $derived(theme === '7days');
 </script>
 
-<div class="theme-chip-row" role="radiogroup" aria-label="ธีม">
+<div class="theme-chip-row" aria-label="ธีม">
 	{#each THEME_IDS as id (id)}
 		<button
 			type="button"
 			class="ochip"
 			class:active={theme === id}
 			disabled={!hydrated}
-			role="radio"
-			aria-checked={theme === id}
+			aria-pressed={theme === id}
 			onclick={() => ontheme(id)}
 		>
 			{THEME_LABELS[id]}
@@ -54,15 +53,14 @@
 
 {#if showDayPicker}
 	<div class="theme-block">
-		<div class="theme-grid" role="radiogroup" aria-label="สีตามวันในสัปดาห์">
+		<div class="theme-grid" aria-label="สีตามวันในสัปดาห์">
 			{#each DAYS as d (d)}
 				<button
 					type="button"
 					class="theme-btn"
 					class:active={preset === d}
 					disabled={!hydrated}
-					role="radio"
-					aria-checked={preset === d}
+					aria-pressed={preset === d}
 					aria-label={DAY_LABELS[DAYS.indexOf(d)]}
 					title={DAY_LABELS[DAYS.indexOf(d)]}
 					style={`background:${SWATCHES[d]}`}
