@@ -53,20 +53,20 @@ const W = 2500;
 const H = 843;
 const COL = W / CELLS.length;
 
-/* Field-Guide palette (matches the web UI skin) so the menu matches the product. */
+/* Field-Guide dark palette (matches :root[data-mode="dark"] in app.css). */
 const C = {
-	bg: '#f7f6f2',
-	surface: '#ffffff',
-	border: '#d9d6ce',
-	rule: '#e8e6e0',
-	ink: '#141413',
-	text: '#141413',
-	muted: '#4f4d48',
-	faint: '#6f6c65',
-	paper: '#f7f6f2',
-	sun: '#e9a800',
-	sunInk: '#8a5a00',
-	shadow: 'rgba(20,18,12,0.10)',
+	bg: '#121211',
+	surface: '#1a1a18',
+	border: '#3a3935',
+	rule: '#2a2a27',
+	ink: '#f3f2ed',
+	text: '#f3f2ed',
+	muted: '#c4c2bb',
+	faint: '#8f8d86',
+	paper: '#121211',
+	sun: '#f6c843',
+	sunInk: '#f6c843',
+	shadow: 'rgba(0,0,0,0.55)',
 };
 
 const NAME = 'COLLAGE หลัก';
@@ -105,7 +105,7 @@ function fileData(rel, mime) {
 	return `data:${mime};base64,${buf.toString('base64')}`;
 }
 
-const TEXTURE = fileData('static/textures/dither-day.png', 'image/png');
+const TEXTURE = fileData('static/textures/dither-night.png', 'image/png');
 
 function buildHtml() {
 	return `<!doctype html>
@@ -175,25 +175,25 @@ const ICONS = {
 function draw(texture) {
 	const ctx = document.getElementById('c').getContext('2d');
 
-	// cool paper
+	// warm charcoal paper
 	ctx.fillStyle = C.bg;
 	ctx.fillRect(0, 0, W, H);
 
-	// dithered pixel meadow behind everything: cover-fitted to the bottom,
-	// nearest-neighbour scaled, then faded into the paper towards the top.
+	// dithered night meadow behind everything: cover-fitted to the bottom,
+	// nearest-neighbour scaled, then faded into the dark paper towards the top.
 	if (texture && texture.width) {
 		const scale = Math.max(W / texture.width, H / texture.height);
 		const dw = texture.width * scale;
 		const dh = texture.height * scale;
 		ctx.save();
 		ctx.imageSmoothingEnabled = false;
-		ctx.globalAlpha = 0.55;
+		ctx.globalAlpha = 0.6;
 		ctx.drawImage(texture, (W - dw) / 2, H - dh, dw, dh);
 		ctx.restore();
 		const fade = ctx.createLinearGradient(0, 0, 0, H);
-		fade.addColorStop(0, 'rgba(247,246,242,0.95)');
-		fade.addColorStop(0.5, 'rgba(247,246,242,0.75)');
-		fade.addColorStop(1, 'rgba(247,246,242,0.30)');
+		fade.addColorStop(0, 'rgba(18,18,17,0.95)');
+		fade.addColorStop(0.5, 'rgba(18,18,17,0.75)');
+		fade.addColorStop(1, 'rgba(18,18,17,0.30)');
 		ctx.fillStyle = fade;
 		ctx.fillRect(0, 0, W, H);
 	}
@@ -207,7 +207,7 @@ function draw(texture) {
 		const bh = H - by * 2;
 		const r = 18;
 
-		// card: white surface, hairline border, soft lift (no hard offset)
+		// card: dark surface, hairline border, soft lift (no hard offset)
 		ctx.save();
 		ctx.shadowColor = C.shadow;
 		ctx.shadowBlur = 22;
