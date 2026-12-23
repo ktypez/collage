@@ -34,7 +34,7 @@ CORS และไม่มี service ที่ต้องคอยให้ต
 
 | ไฟล์ | หน้าที่ |
 |---|---|
-| `web/src/lib/collage/themes.ts` | manifest ของธีมทั้ง 15 + สีประจำวัน + label/sub ของ UI |
+| `web/src/lib/collage/themes.ts` | manifest ของธีมทั้ง 12 + สีประจำวัน + label/sub ของ UI |
 | `web/src/lib/collage/layout.ts` | คณิตเลย์เอาต์ `compose()` (cols/aspect/lead/width/caption) + `masonry()` wrapper ที่คงค่าเดิม |
 | `web/src/lib/collage/render.ts` | canvas renderer ตัวเดียวที่ใช้กับทุกธีม (backdrop → photos → foreground) |
 | `web/src/lib/server/r2.ts` | R2 ผ่าน S3 API ด้วย `aws4fetch` (ไม่ใช้ AWS SDK) |
